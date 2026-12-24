@@ -20,7 +20,7 @@ import java.io.File
 
 /**
  * The music on the phone. Reads Android's media index (nothing leaves the device),
- * and saves radio recordings into Music/ClaudeCast/<station>/ so they survive
+ * and saves radio recordings into Music/AideCast/<station>/ so they survive
  * reinstalling the app and show up in any other music player too.
  */
 class MusicLibrary(private val context: Context, private val store: MusicStore) {
@@ -50,7 +50,9 @@ class MusicLibrary(private val context: Context, private val store: MusicStore) 
         )
         val selection = if (Build.VERSION.SDK_INT >= 29) {
             projection += MediaStore.Audio.Media.RELATIVE_PATH
-            "(${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE 'Music/ClaudeCast/%')"
+            // The app was called ClaudeCast before; songs recorded back then are still in that folder.
+            "(${MediaStore.Audio.Media.IS_MUSIC} != 0 OR ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE 'Music/AideCast/%' " +
+                "OR ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE 'Music/ClaudeCast/%')"
         } else {
             "${MediaStore.Audio.Media.IS_MUSIC} != 0"
         }
@@ -114,7 +116,7 @@ class MusicLibrary(private val context: Context, private val store: MusicStore) 
                 val values = ContentValues().apply {
                     put(MediaStore.Audio.Media.DISPLAY_NAME, name)
                     put(MediaStore.Audio.Media.MIME_TYPE, mime)
-                    put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/ClaudeCast/$folder")
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/AideCast/$folder")
                     put(MediaStore.Audio.Media.TITLE, title)
                     put(MediaStore.Audio.Media.ARTIST, artist)
                     put(MediaStore.Audio.Media.ALBUM, station)
@@ -130,7 +132,7 @@ class MusicLibrary(private val context: Context, private val store: MusicStore) 
                 }, null, null)
                 target.toString()
             } else {
-                val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "ClaudeCast/$folder")
+                val dir = File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "AideCast/$folder")
                 dir.mkdirs()
                 val f = File(dir, name)
                 f.writeBytes(bytes)

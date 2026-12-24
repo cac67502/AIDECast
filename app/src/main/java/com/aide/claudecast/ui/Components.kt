@@ -168,7 +168,7 @@ fun ListPadding() = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
 @Composable
 fun BrandMark() {
     Text(
-        "ClaudeCast",
+        "AideCast",
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.primary,
         maxLines = 1

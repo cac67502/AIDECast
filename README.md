@@ -1,4 +1,4 @@
-# ClaudeCast
+# AideCast
 
 A private, all-in-one Android media app that looks like warm, lit glass:
 **podcasts, internet radio, music library, free live TV and public-domain movies**, with
@@ -49,7 +49,7 @@ source is open and keyless:
   show US stations unless *Worldwide* is on; a search by name finds stations everywhere,
   US ones first.
 - Heart a song to save it to a **Heard** list.
-- **Record this song:** one press saves the current song to `Music/ClaudeCast/<station>/`
+- **Record this song:** one press saves the current song to `Music/AideCast/<station>/`
   (personal listening, one song per press).
 - Music library of everything on the phone plus recordings, browsed by Songs, Artists,
   Albums and Playlists, with shuffle and repeat.
@@ -71,7 +71,7 @@ source is open and keyless:
 - Installed by sideloading over adb (`adb connect <ip>:5555`, then `adb install`).
 - Limits: the app is still touch-first in places, and a device can only play what its
   hardware decodes (a 3rd-gen Fire TV Stick tops out at 1080p H.264). Fire OS keeps
-  Amazon's launcher as Home, so ClaudeCast can't replace it.
+  Amazon's launcher as Home, so AideCast can't replace it.
 
 ### Casting to a TV (DLNA)
 - Cast video to a DLNA renderer such as a Samsung Tizen TV. No Google Cast SDK.
@@ -79,7 +79,7 @@ source is open and keyless:
 - `TsNormalizer` gives every piece one fixed stream layout and fills audio-less ad
   pieces with silent audio. `TsStitcher` keeps timestamps continuous across ad breaks.
   Together they stop the TV dropping the cast at ad breaks.
-- Cast events go to logcat under the tag `ClaudeCastCast`.
+- Cast events go to logcat under the tag `AideCastTv`.
 
 ### Volume Guard
 Settings ▸ Volume Guard taps Undo on Android's "Volume lowered to safer level" alert
@@ -89,7 +89,7 @@ installs: App info ▸ ⋮ ▸ Allow restricted settings first).
 ## Install
 
 Every push to GitHub runs Actions, which builds the app and publishes a release
-`build-N` containing `ClaudeCast.apk`. Download the newest APK and tap it to install.
+`build-N` containing `AideCast.apk`. Download the newest APK and tap it to install.
 Builds are signed with a fixed key, so each one installs over the last.
 
 To build yourself, open the folder in Android Studio (Hedgehog or newer) and let Gradle
@@ -117,4 +117,5 @@ sync, or run `gradle testDebugUnitTest assembleDebug`.
 
 ## Package
 
-`com.aide.claudecast`
+`com.aide.claudecast`. The app was called ClaudeCast until December 2026. The package keeps the old name, so updates install over
+earlier versions and nothing you saved is lost.

@@ -55,7 +55,7 @@ class TvApi(private val context: Context) {
             val cache = File(context.cacheDir, cacheName)
             val fresh = cache.exists() && System.currentTimeMillis() - cache.lastModified() < cacheMs
             val text = if (fresh && !force) cache.readText() else try {
-                val req = Request.Builder().url(url).header("User-Agent", "ClaudeCast").build()
+                val req = Request.Builder().url(url).header("User-Agent", "AideCast").build()
                 client.newCall(req).execute().use { resp ->
                     when {
                         resp.code == 404 -> ""  // no list for that state

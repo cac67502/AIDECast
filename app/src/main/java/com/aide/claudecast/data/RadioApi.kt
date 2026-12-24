@@ -86,7 +86,7 @@ class RadioApi(
                             addQueryParameter("limit", limit.toString())
                         }.build()
                     val req = Request.Builder().url(url)
-                        .header("User-Agent", "ClaudeCast/1.2")
+                        .header("User-Agent", "AideCast/1.2")
                         .build()
                     client.newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) throw RuntimeException("HTTP ${resp.code}")

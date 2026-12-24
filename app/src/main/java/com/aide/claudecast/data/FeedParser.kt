@@ -36,7 +36,7 @@ class FeedParser {
      * have feeds of 10 MB or more, and most of that is old episodes that would be dropped.
      */
     suspend fun parse(feedUrl: String, maxItems: Int = 150): ParsedFeed = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(feedUrl).header("User-Agent", "ClaudeCast/1.0").build()
+        val req = Request.Builder().url(feedUrl).header("User-Agent", "AideCast/1.0").build()
         client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw FeedHttpException(r.code)
             val body = r.body ?: throw NotAFeedException()

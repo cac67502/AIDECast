@@ -28,7 +28,7 @@ class ItunesApi {
         java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
     private suspend fun get(url: String): String = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(url).header("User-Agent", "ClaudeCast/1.0").build()
+        val req = Request.Builder().url(url).header("User-Agent", "AideCast/1.0").build()
         client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw Exception("HTTP ${r.code}")
             r.body?.string().orEmpty()

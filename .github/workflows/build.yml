@@ -37,7 +37,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ClaudeCast-debug-apk
+          name: AideCast-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -46,9 +46,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk ClaudeCast.apk
-          gh release create "build-${{ github.run_number }}" ClaudeCast.apk \
+          cp app/build/outputs/apk/debug/app-debug.apk AideCast.apk
+          gh release create "build-${{ github.run_number }}" AideCast.apk \
             --target "${{ github.sha }}" \
-            --title "ClaudeCast (${{ github.ref_name }}) build ${{ github.run_number }}" \
-            --notes "Built from ${{ github.ref_name }} at ${{ github.sha }}. Tap ClaudeCast.apk below to download." \
+            --title "AideCast (${{ github.ref_name }}) build ${{ github.run_number }}" \
+            --notes "Built from ${{ github.ref_name }} at ${{ github.sha }}. Tap AideCast.apk below to download." \
             --latest

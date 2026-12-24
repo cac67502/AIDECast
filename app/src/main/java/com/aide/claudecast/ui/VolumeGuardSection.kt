@@ -65,7 +65,7 @@ fun VolumeGuardSection() {
     Spacer(Modifier.height(4.dp))
     Text(
         "Taps Undo on Android's \"Volume lowered\" alert and puts your volume back. " +
-            "Works for any app, not just ClaudeCast.",
+            "Works for any app, not just AideCast.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )

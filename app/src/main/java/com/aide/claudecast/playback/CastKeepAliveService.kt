@@ -20,7 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Keeps ClaudeCast running while it's feeding a TV. Without this, Android pauses the
+ * Keeps AideCast running while it's feeding a TV. Without this, Android pauses the
  * app a few minutes after it goes to the background (the phone's own player is paused
  * while casting), and the TV loses the stream.
  */
@@ -61,7 +61,7 @@ class CastKeepAliveService : Service() {
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, "Casting", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Shown while ClaudeCast is playing on a TV"
+                    description = "Shown while AideCast is playing on a TV"
                 }
             )
         }
@@ -76,7 +76,7 @@ class CastKeepAliveService : Service() {
         val n: Notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_upload)
             .setContentTitle("Casting to $tv")
-            .setContentText(ServiceLocator.caster.state.value.title.ifBlank { "ClaudeCast" })
+            .setContentText(ServiceLocator.caster.state.value.title.ifBlank { "AideCast" })
             .setOngoing(true)
             .setContentIntent(open)
             .addAction(0, "Stop casting", stop)

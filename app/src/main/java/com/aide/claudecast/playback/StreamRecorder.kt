@@ -121,7 +121,7 @@ class StreamRecorder(
     private suspend fun capture(station: Station) {
         val req = Request.Builder().url(station.url)
             .header("Icy-MetaData", "1")
-            .header("User-Agent", "ClaudeCast/1.2")
+            .header("User-Agent", "AideCast/1.2")
             .build()
         val c = client.newCall(req).also { call = it }
         c.execute().use { resp ->
