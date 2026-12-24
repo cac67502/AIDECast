@@ -37,7 +37,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AideCast-debug-apk
+          name: AIDECast-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -46,9 +46,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk AideCast.apk
-          gh release create "build-${{ github.run_number }}" AideCast.apk \
+          cp app/build/outputs/apk/debug/app-debug.apk AIDECast.apk
+          gh release create "build-${{ github.run_number }}" AIDECast.apk \
             --target "${{ github.sha }}" \
-            --title "AideCast (${{ github.ref_name }}) build ${{ github.run_number }}" \
-            --notes "Built from ${{ github.ref_name }} at ${{ github.sha }}. Tap AideCast.apk below to download." \
+            --title "AIDECast (${{ github.ref_name }}) build ${{ github.run_number }}" \
+            --notes "Built from ${{ github.ref_name }} at ${{ github.sha }}. Tap AIDECast.apk below to download." \
             --latest

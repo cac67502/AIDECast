@@ -115,7 +115,7 @@ fun SettingsScreen(vm: SettingsViewModel = viewModel()) {
 
             Spacer(Modifier.height(24.dp))
             Text(
-                "AideCast v1.3  •  Podcasting 2.0",
+                "AIDECast v1.3  •  Podcasting 2.0",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

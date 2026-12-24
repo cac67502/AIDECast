@@ -124,7 +124,7 @@ class MovieApi(context: Context) {
     }
 
     private fun get(url: String): String {
-        val req = Request.Builder().url(url).header("User-Agent", "AideCast").build()
+        val req = Request.Builder().url(url).header("User-Agent", "AIDECast").build()
         client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw RuntimeException("HTTP ${resp.code}")
             return resp.body?.string().orEmpty()

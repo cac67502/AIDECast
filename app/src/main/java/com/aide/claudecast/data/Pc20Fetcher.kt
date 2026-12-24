@@ -21,7 +21,7 @@ class Pc20Fetcher {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     private suspend fun fetch(url: String): String = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(url).header("User-Agent", "AideCast/1.0").build()
+        val req = Request.Builder().url(url).header("User-Agent", "AIDECast/1.0").build()
         client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw Exception("HTTP ${r.code}")
             r.body?.string().orEmpty()

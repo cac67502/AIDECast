@@ -47,7 +47,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Lets AideCast be chosen as the TV's Home screen (used on a dedicated Fire TV). -->
+        <!-- Lets AIDECast be chosen as the TV's Home screen (used on a dedicated Fire TV). -->
         <activity-alias
             android:name=".HomeAlias"
             android:targetActivity=".MainActivity"
@@ -85,7 +85,7 @@
 
         <service
             android:name=".volumeguard.VolumeGuardService"
-            android:label="AideCast Volume Guard"
+            android:label="AIDECast Volume Guard"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
