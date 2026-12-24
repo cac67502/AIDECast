@@ -13,8 +13,10 @@ android {
         applicationId = "com.aide.claudecast"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3"
+        // Every GitHub build gets its own number, so a home screen can tell that the app (and its icon) changed.
+        val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = build ?: 4
+        versionName = if (build != null) "1.4.$build" else "1.4"
         vectorDrawables { useSupportLibrary = true }
     }
 

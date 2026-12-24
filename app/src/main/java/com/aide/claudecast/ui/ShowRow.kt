@@ -55,7 +55,7 @@ private val SLOT = 150.dp
 private val INSET = 43.dp
 /** How far the glow reaches. A row cuts off anything more than 30 dp above it. */
 private val GLOW = 28.dp
-private const val GLOW_RINGS = 14
+private const val GLOW_RINGS = 28
 /** How big the other covers are next to the chosen one. */
 private const val RESTING = 0.707f
 
@@ -157,7 +157,7 @@ private fun ShowTile(
                         for (ring in 1..GLOW_RINGS) {
                             val out = GLOW.toPx() * ring / GLOW_RINGS
                             drawRoundRect(
-                                glow.copy(alpha = 0.055f * raised.value),
+                                glow.copy(alpha = 0.028f * raised.value),
                                 topLeft = Offset(-out, -out),
                                 size = Size(size.width + out * 2, size.height + out * 2),
                                 cornerRadius = CornerRadius(6.dp.toPx() + out)
