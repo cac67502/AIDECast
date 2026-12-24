@@ -2,7 +2,11 @@ package com.aide.claudecast.ui
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import android.content.res.ColorStateList
+import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageButton
+import android.widget.LinearLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +79,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.SubcomposeAsyncImage
+import com.aide.claudecast.R
 import com.aide.claudecast.ServiceLocator
 import com.aide.claudecast.data.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -379,6 +385,10 @@ fun TvVideo(modifier: Modifier = Modifier, showControls: Boolean = true) {
     val player = ServiceLocator.player.videoPlayer
     val playbackError by ServiceLocator.player.playbackError.collectAsStateWithLifecycle()
     val playing by ServiceLocator.player.state.collectAsStateWithLifecycle()
+    val sleepLeft by ServiceLocator.player.sleepRemainingMs.collectAsStateWithLifecycle()
+    val sleepAtEnd by ServiceLocator.player.sleepEndOfEpisode.collectAsStateWithLifecycle()
+    var sleepOpen by remember { mutableStateOf(false) }
+    val sleepTint = if (sleepLeft != null || sleepAtEnd) MaterialTheme.colorScheme.primary else Color.White
     Box(modifier) {
     AndroidView(
         factory = { ctx ->
@@ -394,11 +404,13 @@ fun TvVideo(modifier: Modifier = Modifier, showControls: Boolean = true) {
                 setBackgroundColor(android.graphics.Color.BLACK)
                 this.player = player
                 useController = showControls
+                addSleepButton { sleepOpen = true }
             }
         },
         update = { view ->
             if (view.player !== player) view.player = player
             view.useController = showControls
+            view.findViewWithTag<ImageButton>(SLEEP_BUTTON)?.imageTintList = ColorStateList.valueOf(sleepTint.toArgb())
             // Keep the screen (and the TV's remote connection) awake while video plays.
             view.keepScreenOn = playing.isPlaying
         },
@@ -415,6 +427,28 @@ fun TvVideo(modifier: Modifier = Modifier, showControls: Boolean = true) {
         )
     }
     }
+    if (sleepOpen && showControls) SleepDialog(onDismiss = { sleepOpen = false })
+}
+
+private const val SLEEP_BUTTON = "sleep"
+
+/**
+ * Adds a moon to the player's own row of small buttons, next to the settings gear. Being part
+ * of that row, it can be reached with the remote and hides together with the other controls.
+ */
+private fun PlayerView.addSleepButton(onClick: () -> Unit) {
+    val row = findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls) ?: return
+    val gear = findViewById<View>(androidx.media3.ui.R.id.exo_settings) ?: return
+    val button = ImageButton(context, null, 0, androidx.media3.ui.R.style.ExoStyledControls_Button_Bottom).apply {
+        tag = SLEEP_BUTTON
+        contentDescription = "Sleep timer"
+        setImageResource(R.drawable.ic_sleep)
+        layoutParams = LinearLayout.LayoutParams(gear.layoutParams as ViewGroup.MarginLayoutParams)
+        isFocusable = true
+        setOnClickListener { onClick() }
+    }
+    // The player expects its "more" button to stay last in the row.
+    row.addView(button, (row.childCount - 1).coerceAtLeast(0))
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -484,6 +518,7 @@ fun TvPlayerScreen(onBack: () -> Unit) {
         )
         TvVideo(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
         Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
+            SleepButton()
             channel?.let { ch ->
                 if (ch.categories.isNotEmpty()) Text(
                     ch.categories.joinToString(", "),

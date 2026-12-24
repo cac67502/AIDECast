@@ -192,7 +192,7 @@ class PlayerController(
                         _currentEpisode.value?.let { onPersistPosition(it.id, pos) }
                         _currentMovie.value?.let { onMoviePosition?.invoke(it.id, pos, c.duration) }
                     }
-                    // sleep timer: stop at the end of the current episode
+                    // sleep timer: stop at the end of the current episode, song or movie
                     if (sleepAtEpisodeEnd) {
                         val d = c.duration
                         // At 2x speed more of the episode goes by between two looks.
@@ -283,6 +283,7 @@ class PlayerController(
         val c = controller ?: return
         queue = emptyList()
         kind = MediaKind.Radio
+        if (sleepAtEpisodeEnd) cancelSleepTimer()   // a live broadcast has no end
         _currentChannel.value = null
         _currentMovie.value = null
         _currentEpisode.value = null
@@ -344,6 +345,7 @@ class PlayerController(
         val c = controller ?: return
         queue = emptyList()
         kind = MediaKind.Tv
+        if (sleepAtEpisodeEnd) cancelSleepTimer()   // a live channel has no end
         _currentEpisode.value = null
         _currentStation.value = null
         _currentChannel.value = channel

@@ -78,7 +78,8 @@ fun MusicPlayerScreen(onBack: () -> Unit) {
             navigationIcon = {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             },
-            actions = { CastButton() },
+            // Up here so the controls below still fit on a TV screen.
+            actions = { SleepButton(); CastButton() },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.background,
                 titleContentColor = MaterialTheme.colorScheme.onBackground
