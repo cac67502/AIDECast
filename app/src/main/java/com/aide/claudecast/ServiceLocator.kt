@@ -1,5 +1,6 @@
 package com.aide.claudecast
 
+import android.app.ActivityManager
 import android.content.Context
 import com.aide.claudecast.data.FeedParser
 import com.aide.claudecast.data.FeedStore
@@ -71,6 +72,23 @@ object ServiceLocator {
         player.onMoviePosition = { id, pos, dur -> movies.saveResume(id, pos, dur) }
         recorder = StreamRecorder(library, music)
         recorder.bind(player)
+        player.onSleepTimerEnd = { closeApp(app) }
         initialized = true
+    }
+
+    /**
+     * Stops whatever is playing, here or on a TV being cast to, and closes the app the way
+     * swiping it away does. Works with the screen off too.
+     */
+    private suspend fun closeApp(app: Context) {
+        if (caster.isCasting) runCatching {
+            val live = caster.state.value.isLive
+            val pos = caster.stop()
+            if (!live && pos > 0) player.seekTo(pos)   // so the place reached on the TV is saved
+        }
+        player.saveAndStop()
+        app.getSystemService(ActivityManager::class.java).appTasks.forEach {
+            runCatching { it.finishAndRemoveTask() }
+        }
     }
 }

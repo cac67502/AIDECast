@@ -101,6 +101,8 @@ class PlaybackService : MediaSessionService() {
             clearMediaItems()
         }
         ServiceLocator.recorder.stop()
+        // Or it would close the app again after it has been reopened.
+        ServiceLocator.player.cancelSleepTimer()
         stopSelf()
     }
 

@@ -25,6 +25,8 @@ source is open and keyless:
   reached, then check for new episodes. Failed checks retry and say what went wrong.
 - Background playback (Media3/ExoPlayer) with lock-screen controls, resume positions
   and variable speed.
+- Sleep timer (10 to 60 minutes, or the end of the episode): saves your place, stops
+  playback and closes the app.
 - Podcasting 2.0 from the feed: chapters, transcripts (SRT/VTT/JSON/HTML), persons,
   Value 4 Value (display only), soundbites, season/episode.
 - **Live shows:** if a podcast has a `podcast:liveItem`, the show page displays a

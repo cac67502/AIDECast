@@ -87,6 +87,8 @@ class PlayerController(
     private var defaultSpeed = 1.0f
 
     // Sleep timer
+    /** Runs when the sleep timer ends, after playback has paused: shuts everything down. */
+    var onSleepTimerEnd: (suspend () -> Unit)? = null
     private var sleepJob: Job? = null
     private var sleepAtEpisodeEnd = false
     private val _sleepRemainingMs = MutableStateFlow<Long?>(null)
@@ -193,10 +195,9 @@ class PlayerController(
                     // sleep timer: stop at the end of the current episode
                     if (sleepAtEpisodeEnd) {
                         val d = c.duration
-                        if (d > 0 && pos >= d - 800) {
-                            pauseInternal()
-                            cancelSleepTimer()
-                        }
+                        // At 2x speed more of the episode goes by between two looks.
+                        val margin = (800 * c.playbackParameters.speed.coerceAtLeast(1f)).toLong()
+                        if (d > 0 && pos >= d - margin) sleepNow()
                     }
                 }
                 delay(500)
@@ -475,10 +476,21 @@ class PlayerController(
 
     /* ---------- Sleep timer ---------- */
 
-    private fun pauseInternal() {
+    private fun sleepNow() {
+        controller?.pause()   // at once, before the next episode can start
+        cancelSleepTimer()
+        scope.launch { onSleepTimerEnd?.invoke() }
+    }
+
+    /** Saves the place, then stops and empties the player, which also drops the notification. */
+    suspend fun saveAndStop() {
         val c = controller ?: return
         c.pause()
-        _currentEpisode.value?.let { ep -> scope.launch { onPersistPosition(ep.id, c.currentPosition) } }
+        val pos = c.currentPosition.coerceAtLeast(0L)
+        _currentMovie.value?.let { onMoviePosition?.invoke(it.id, pos, c.duration) }
+        _currentEpisode.value?.let { onPersistPosition(it.id, pos) }
+        c.stop()
+        c.clearMediaItems()
     }
 
     fun startSleepTimer(minutes: Int) {
@@ -493,9 +505,7 @@ class PlayerController(
                 remaining -= 1000
                 _sleepRemainingMs.value = remaining.coerceAtLeast(0L)
             }
-            pauseInternal()
-            _sleepRemainingMs.value = null
-            sleepJob = null
+            sleepNow()
         }
     }
 
