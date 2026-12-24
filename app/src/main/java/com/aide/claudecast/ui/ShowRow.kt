@@ -35,9 +35,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -51,7 +51,11 @@ import com.aide.claudecast.data.Podcast
 
 private val NAMES = 54.dp
 private val SLOT = 150.dp
-private val INSET = 24.dp
+/** Lines the first cover up with the title above it: a raised cover is a little wider than its slot. */
+private val INSET = 43.dp
+/** How far the glow reaches. A row cuts off anything more than 30 dp above it. */
+private val GLOW = 28.dp
+private const val GLOW_RINGS = 14
 /** How big the other covers are next to the chosen one. */
 private const val RESTING = 0.707f
 
@@ -74,12 +78,14 @@ fun ShowRow(
     val onChosen = remember { FocusRequester() }
     val now by rememberUpdatedState(chosen)
 
-    // Start the remote on the chosen show, but never pull it out of the search box.
+    // Start the remote on the chosen show. The box at the top gets it first when the page opens,
+    // but once someone has typed there the remote is left alone.
+    val inside = remember { booleanArrayOf(false) }
     LaunchedEffect(Unit) {
-        repeat(10) {
+        repeat(20) {
             withFrameNanos { }
-            if (typing.onBox || typing.editing) return@LaunchedEffect
-            if (runCatching { onChosen.requestFocus() }.isSuccess) return@LaunchedEffect
+            if (inside[0] || typing.editing || (typing.onBox && typing.used)) return@LaunchedEffect
+            runCatching { onChosen.requestFocus() }
         }
     }
 
@@ -88,6 +94,7 @@ fun ShowRow(
         contentPadding = PaddingValues(horizontal = INSET),
         verticalAlignment = Alignment.Bottom,
         modifier = Modifier.fillMaxWidth().height(tile + NAMES)
+            .onFocusChanged { inside[0] = it.hasFocus }
             // Coming back from the nav bar or the buttons above lands on the chosen show again.
             .focusProperties {
                 enter = {
@@ -146,15 +153,16 @@ private fun ShowTile(
                     }
                     .drawBehind {
                         if (raised.value == 0f) return@drawBehind
-                        val spread = size.width * 0.3f
-                        drawRect(
-                            Brush.radialGradient(
-                                0.5f to glow.copy(alpha = 0.6f * raised.value), 1f to glow.copy(alpha = 0f),
-                                center = Offset(size.width / 2, size.height / 2), radius = size.width / 2 + spread
-                            ),
-                            topLeft = Offset(-spread, -spread),
-                            size = Size(size.width + spread * 2, size.height + spread)
-                        )
+                        // Rounded shapes, each a bit bigger than the last, add up to a soft edge.
+                        for (ring in 1..GLOW_RINGS) {
+                            val out = GLOW.toPx() * ring / GLOW_RINGS
+                            drawRoundRect(
+                                glow.copy(alpha = 0.055f * raised.value),
+                                topLeft = Offset(-out, -out),
+                                size = Size(size.width + out * 2, size.height + out * 2),
+                                cornerRadius = CornerRadius(6.dp.toPx() + out)
+                            )
+                        }
                     }
                     .border(3.dp, edge, RoundedCornerShape(6.dp)),
                 corner = 6

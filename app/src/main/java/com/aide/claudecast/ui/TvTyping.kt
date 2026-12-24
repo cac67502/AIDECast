@@ -52,6 +52,8 @@ class TvTyping(
     internal var onBox = false
     /** OK went down on the box, so letting go of it should open the keyboard. */
     internal var okDown = false
+    /** The keyboard has been opened since the page came up. */
+    internal var used = false
     internal val firstResult = FocusRequester()
 
     /** Call when a search is submitted: closes the keyboard and frees the remote again. */
@@ -121,7 +123,10 @@ fun Modifier.tvTyping(t: TvTyping): Modifier {
                 ev.key == Key.DirectionCenter || ev.key == Key.Enter || ev.key == Key.NumPadEnter -> {
                     // Only a whole press counts. The key that submits a search on the keyboard can be
                     // let go after the keyboard has closed, and must not open it again.
-                    if (!down && t.okDown) t.editing = true
+                    if (!down && t.okDown) {
+                        t.editing = true
+                        t.used = true
+                    }
                     t.okDown = down
                     true
                 }
