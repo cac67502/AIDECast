@@ -29,7 +29,7 @@
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.ClaudeCast">
 
-        <!-- The icon is a drawable, not a mipmap, and TVs get a plain picture: the Fire TV home screen
+        <!-- The icon is a drawable, not a mipmap, and TVs get a plain wide picture: the Fire TV home screen
              has trouble with other icons. It also keeps the old one if the name stays the same. -->
         <activity
             android:name=".MainActivity"
