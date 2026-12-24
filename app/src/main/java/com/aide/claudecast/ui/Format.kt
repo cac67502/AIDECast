@@ -32,4 +32,14 @@ object Format {
     private val dateFmt = SimpleDateFormat("MMM d, yyyy", Locale.US)
     fun date(epochSec: Long): String =
         if (epochSec <= 0) "" else dateFmt.format(Date(epochSec * 1000))
+
+    /** A show's name cut down to what fits under its cover: "The Tin Foil Hat with Sam Tripoli" is "Tin Foil Hat". */
+    fun showName(title: String): String {
+        val short = title.trim()
+            .replace(Regex("""\s+with\s+.*$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*[:|]\s+.*$"""), "")
+            .replace(Regex("""^The\s+""", RegexOption.IGNORE_CASE), "")
+            .trim()
+        return short.ifBlank { title.trim() }
+    }
 }

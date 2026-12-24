@@ -20,7 +20,7 @@ source is open and keyless:
 
 - Big artwork melts into the page, and each show colors its own page.
 - A glowing amber dial with a red needle: drag it to move through an episode or song, or see
-  where a radio station sits on it. On a TV your shows stand on the dial, and left and right tune it.
+  where a radio station sits on it.
 - Dark by default, with a light theme in Settings.
 
 ## What it does

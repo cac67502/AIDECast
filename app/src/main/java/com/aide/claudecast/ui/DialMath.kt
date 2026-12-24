@@ -20,13 +20,3 @@ fun dialNudgeMs(repeat: Int): Long = when {
     repeat < 20 -> 30_000L
     else -> 60_000L
 }
-
-/** A show's name cut down to what fits under its tile: "The Tin Foil Hat with Sam Tripoli" is "Tin Foil Hat". */
-fun dialName(title: String): String {
-    val short = title.trim()
-        .replace(Regex("""\s+with\s+.*$""", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("""\s*[:|]\s+.*$"""), "")
-        .replace(Regex("""^The\s+""", RegexOption.IGNORE_CASE), "")
-        .trim()
-    return short.ifBlank { title.trim() }
-}

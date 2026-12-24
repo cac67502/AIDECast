@@ -180,13 +180,13 @@ fun LibraryScreen(
     }
     val searching = showResults && query.isNotBlank()
 
-    // On a TV the shows stand on a dial, which starts on the one that was played last.
+    // On a TV the shows stand in a row, which starts on the one that was played last.
     val recent by vm.recent.collectAsStateWithLifecycle()
-    var tuned by rememberSaveable { mutableStateOf<String?>(null) }
-    val onDial = isTv && subs.isNotEmpty() && !searching
-    val index = if (!onDial) 0
-    else subs.indexOfFirst { it.feedUrl == (tuned ?: lastPlayedShow(subs, recent).feedUrl) }.coerceAtLeast(0)
-    val show = if (onDial) restingShow(subs, index) else null
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val inRow = isTv && subs.isNotEmpty() && !searching
+    val index = if (!inRow) 0
+    else subs.indexOfFirst { it.feedUrl == (chosen ?: lastPlayedShow(subs, recent).feedUrl) }.coerceAtLeast(0)
+    val show = if (inRow) restingShow(subs, index) else null
     val colors = rememberShowColors(show?.artworkUrl)
     if (isTv || searching || subs.isEmpty()) PageTint(colors.page)
 
@@ -206,13 +206,13 @@ fun LibraryScreen(
                 searching -> SearchResults(searchState, onOpenPodcast, typing)
                 show != null -> {
                     TvOffer(show, vm, tight, onOpenPlayer, Modifier.weight(1f))
-                    ShowDial(
+                    ShowRow(
                         shows = subs,
-                        tuned = index,
+                        chosen = index,
                         glow = colors.accent,
                         tile = if (tight) 124.dp else 164.dp,
                         typing = typing,
-                        onTune = { tuned = subs[it].feedUrl },
+                        onChoose = { chosen = subs[it].feedUrl },
                         onOpen = { onOpenPodcast(subs[it].feedUrl) }
                     )
                     Spacer(Modifier.height(if (tight) 0.dp else 12.dp))
@@ -240,9 +240,9 @@ private fun PodcastsHeader(isTv: Boolean, searchBox: @Composable (Modifier) -> U
     if (!isTv) searchBox(Modifier.fillMaxWidth().padding(horizontal = pageMargin(), vertical = 6.dp))
 }
 
-/* ======================= TV: the shows on the dial ======================= */
+/* ======================= TV: the shows in a row ======================= */
 
-/** Follows the dial once the remote rests on a show, so running along the shows stays smooth. */
+/** Follows the remote once it rests on a show, so running along the shows stays smooth. */
 @Composable
 private fun restingShow(subs: List<Podcast>, index: Int): Podcast {
     val target = subs[index]
@@ -253,7 +253,7 @@ private fun restingShow(subs: List<Podcast>, index: Int): Podcast {
     return show
 }
 
-/** The episode to play from the show the dial is tuned to. */
+/** The episode to play from the chosen show. */
 @Composable
 private fun TvOffer(
     show: Podcast,

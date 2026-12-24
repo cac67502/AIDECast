@@ -69,8 +69,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/* The tuner dial: lit amber glass with a printed scale and a red needle. It carries the shows on
-   the TV's Podcasts page, the place in an episode or song, and the frequency of a radio station. */
+/* The tuner dial: lit amber glass with a printed scale and a red needle. It shows
+   the place in an episode or song, and the frequency of a radio station. */
 
 val DialInk = Color(0xFF3A1A08)
 val DialGlass = Color(0xFFFFB873)

@@ -1,9 +1,7 @@
 package com.aide.claudecast.ui
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
@@ -12,13 +10,11 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -44,7 +40,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,92 +48,67 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.aide.claudecast.data.Podcast
-import kotlin.math.roundToInt
 
-private val GLASS = 66.dp
+private val NAMES = 54.dp
 private val SLOT = 150.dp
 private val INSET = 24.dp
-/** How big the other tiles are next to the one the dial is tuned to. */
+/** How big the other covers are next to the chosen one. */
 private const val RESTING = 0.707f
 
 /**
- * The subscribed shows standing on a tuner dial, for a TV remote: left and right turn the dial,
- * the needle glides to the show and its cover rises. OK opens the show.
+ * The subscribed shows in a row, for a TV remote: left and right go through them, and the cover
+ * of the chosen one rises. OK opens the show.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun ShowDial(
+fun ShowRow(
     shows: List<Podcast>,
-    tuned: Int,
+    chosen: Int,
     glow: Color,
     tile: Dp,
     typing: TvTyping,
-    onTune: (Int) -> Unit,
+    onChoose: (Int) -> Unit,
     onOpen: (Int) -> Unit
 ) {
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = (tuned - 1).coerceAtLeast(0))
-    val onTuned = remember { FocusRequester() }
-    val now by rememberUpdatedState(tuned)
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = (chosen - 1).coerceAtLeast(0))
+    val onChosen = remember { FocusRequester() }
+    val now by rememberUpdatedState(chosen)
 
-    // Start the remote on the dial, but never pull it out of the search box.
+    // Start the remote on the chosen show, but never pull it out of the search box.
     LaunchedEffect(Unit) {
         repeat(10) {
             withFrameNanos { }
             if (typing.onBox || typing.editing) return@LaunchedEffect
-            if (runCatching { onTuned.requestFocus() }.isSuccess) return@LaunchedEffect
+            if (runCatching { onChosen.requestFocus() }.isSuccess) return@LaunchedEffect
         }
     }
 
-    // Counted in shows, not in pixels: it belongs to the scale, so it stays put while that scrolls.
-    val needle = animateFloatAsState(tuned.toFloat(), spring(dampingRatio = 0.8f, stiffness = 300f), label = "needle")
-
-    Box(Modifier.fillMaxWidth().height(tile + GLASS)) {
-        Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(GLASS)) {
-            drawDialGlass()
-            // The scale is printed on the dial, so it moves along with the shows.
-            val gap = SLOT.toPx() / 10
-            var x = turned(list) % gap - gap
-            var n = ((x - turned(list)) / gap).roundToInt()
-            while (x <= size.width) {
-                drawTick(x, n % 5 == 0)
-                x += gap
-                n++
-            }
-        }
-        LazyRow(
-            state = list,
-            contentPadding = PaddingValues(horizontal = INSET),
-            verticalAlignment = Alignment.Bottom,
-            modifier = Modifier.fillMaxSize()
-                // Coming back from the nav bar or the buttons above lands on the tuned show again.
-                .focusProperties {
-                    enter = {
-                        if (list.layoutInfo.visibleItemsInfo.any { it.index == now }) onTuned else FocusRequester.Default
-                    }
+    LazyRow(
+        state = list,
+        contentPadding = PaddingValues(horizontal = INSET),
+        verticalAlignment = Alignment.Bottom,
+        modifier = Modifier.fillMaxWidth().height(tile + NAMES)
+            // Coming back from the nav bar or the buttons above lands on the chosen show again.
+            .focusProperties {
+                enter = {
+                    if (list.layoutInfo.visibleItemsInfo.any { it.index == now }) onChosen else FocusRequester.Default
                 }
-                .focusGroup()
-        ) {
-            itemsIndexed(shows, key = { _, it -> it.feedUrl }) { i, show ->
-                ShowTile(
-                    show = show,
-                    lit = i == tuned,
-                    glow = glow,
-                    tile = tile,
-                    modifier = if (i == tuned) Modifier.focusRequester(onTuned) else Modifier,
-                    onTune = { onTune(i) },
-                    onOpen = { onOpen(i) }
-                )
             }
-        }
-        Canvas(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(GLASS)) {
-            drawNeedle(turned(list) + (needle.value + 0.5f) * SLOT.toPx(), 22.dp)
+            .focusGroup()
+    ) {
+        itemsIndexed(shows, key = { _, it -> it.feedUrl }) { i, show ->
+            ShowTile(
+                show = show,
+                lit = i == chosen,
+                glow = glow,
+                tile = tile,
+                modifier = if (i == chosen) Modifier.focusRequester(onChosen) else Modifier,
+                onChoose = { onChoose(i) },
+                onOpen = { onOpen(i) }
+            )
         }
     }
 }
-
-/** Where the left edge of the first show is, in pixels. Off the screen once the dial has turned. */
-private fun DrawScope.turned(list: LazyListState): Float =
-    INSET.toPx() - list.firstVisibleItemIndex * SLOT.toPx() - list.firstVisibleItemScrollOffset
 
 @Composable
 private fun ShowTile(
@@ -147,7 +117,7 @@ private fun ShowTile(
     glow: Color,
     tile: Dp,
     modifier: Modifier,
-    onTune: () -> Unit,
+    onChoose: () -> Unit,
     onOpen: () -> Unit
 ) {
     val source = remember { MutableInteractionSource() }
@@ -159,7 +129,7 @@ private fun ShowTile(
         // Behind its neighbours, so the glow falls behind their covers instead of over them.
         Modifier.zIndex(if (lit) -1f else 0f).width(SLOT)
             .then(modifier)
-            .onFocusChanged { if (it.isFocused) onTune() }
+            .onFocusChanged { if (it.isFocused) onChoose() }
             .clickable(interactionSource = source, indication = null, onClick = onOpen),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -190,13 +160,13 @@ private fun ShowTile(
                 corner = 6
             )
         }
-        Box(Modifier.height(GLASS).padding(top = 20.dp, start = 4.dp, end = 4.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(NAMES).padding(top = 8.dp, start = 4.dp, end = 4.dp), contentAlignment = Alignment.TopCenter) {
             Text(
-                dialName(show.title),
+                Format.showName(show.title),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontSize = if (lit) 21.sp else 17.sp, lineHeight = if (lit) 21.sp else 18.sp
                 ),
-                color = if (lit) DialInk else DialInk.copy(alpha = 0.75f),
+                color = if (lit) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis
             )

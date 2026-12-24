@@ -32,9 +32,9 @@ class LookTest {
 
     @Test
     fun shortensShowNames() {
-        assertEquals("Tin Foil Hat", dialName("Tin Foil Hat With Sam Tripoli"))
-        assertEquals("Joe Rogan Experience", dialName("The Joe Rogan Experience"))
-        assertEquals("Hardcore History", dialName("Hardcore History: Addendum"))
-        assertEquals("The", dialName("The"))
+        assertEquals("Tin Foil Hat", Format.showName("Tin Foil Hat With Sam Tripoli"))
+        assertEquals("Joe Rogan Experience", Format.showName("The Joe Rogan Experience"))
+        assertEquals("Hardcore History", Format.showName("Hardcore History: Addendum"))
+        assertEquals("The", Format.showName("The"))
     }
 }
