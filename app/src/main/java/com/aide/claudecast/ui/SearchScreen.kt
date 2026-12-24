@@ -12,27 +12,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.aide.claudecast.ServiceLocator
 import com.aide.claudecast.data.Podcast
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,35 +58,7 @@ class SearchViewModel : ViewModel() {
     }
 }
 
-@Composable
-fun SearchScreen(
-    onOpenPodcast: (String) -> Unit,
-    vm: SearchViewModel = viewModel()
-) {
-    val state by vm.state.collectAsStateWithLifecycle()
-    var query by remember { mutableStateOf("") }
-
-    Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            placeholder = { Text("Search podcasts") },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            singleLine = true,
-            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                onSearch = { vm.search(query) }
-            ),
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                imeAction = ImeAction.Search
-            )
-        )
-
-        SearchResults(state, onOpenPodcast)
-    }
-}
-
-/** Search results (or the loading, error and empty states), shared by the Podcasts screen. */
+/** Search results (or the loading, error and empty states). */
 @Composable
 fun SearchResults(state: SearchUiState, onOpenPodcast: (String) -> Unit, typing: TvTyping? = null) {
     Column(Modifier.fillMaxSize()) {
@@ -113,14 +74,14 @@ fun SearchResults(state: SearchUiState, onOpenPodcast: (String) -> Unit, typing:
                     val first = if (i == 0 && typing != null) Modifier.tvFirstResult(typing) else Modifier
                     Row(
                         modifier = first.fillMaxWidth().clickable { onOpenPodcast(p.feedUrl) }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = pageMargin(), vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Artwork(p.artworkUrl, modifier = Modifier.size(56.dp), corner = 10)
+                        Artwork(p.artworkUrl, modifier = Modifier.size(56.dp), corner = 6)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                p.title, style = MaterialTheme.typography.bodyLarge,
+                                p.title, style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis
                             )

@@ -12,6 +12,8 @@ class PodcastRepository(
     private val saved: FeedStore
 ) {
     val subscriptions: StateFlow<List<Podcast>> get() = store.subscriptions
+    /** The last episode played of each show, latest first. */
+    val recent: StateFlow<List<LastPlayed>> get() = store.recent
 
     private val podcastCache = mutableMapOf<String, Podcast>()
     private val feedCache = mutableMapOf<String, ParsedFeed>()
@@ -60,6 +62,13 @@ class PodcastRepository(
         store.unsubscribe(feedUrl)
         withContext(Dispatchers.IO) { saved.delete(feedUrl) }
     }
+
+    /** The episode to offer for a show and where it was left. No network; null if nothing is known yet. */
+    suspend fun upNext(feedUrl: String): UpNext? = pickUpNext(
+        store.recent.value.firstOrNull { it.episode.feedUrl == feedUrl },
+        cachedFeed(feedUrl)?.episodes.orEmpty(),
+        store::getPosition
+    )
 
     fun getPosition(episodeId: String): Long = store.getPosition(episodeId)
     suspend fun savePosition(episodeId: String, ms: Long) = store.savePosition(episodeId, ms)

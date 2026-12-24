@@ -22,10 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
@@ -36,7 +33,6 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
@@ -48,22 +44,16 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -85,6 +75,10 @@ import com.aide.claudecast.data.HeardSong
 import com.aide.claudecast.data.Playlist
 import com.aide.claudecast.data.Song
 import com.aide.claudecast.data.Station
+import com.aide.claudecast.data.radioFreq
+import com.aide.claudecast.playback.MediaKind
+import com.aide.claudecast.playback.PlayerUiState
+import com.aide.claudecast.ui.theme.LocalIsTv
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -195,30 +189,14 @@ private val genres = listOf(
 
 /* ======================= Screen ======================= */
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun MusicScreen(onOpenPlayer: () -> Unit, vm: MusicViewModel = viewModel()) {
     val tabs = listOf("Radio", "Songs", "Artists", "Albums", "Playlists", "Heard")
     var tab by rememberSaveable { mutableStateOf(0) }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("Music", fontWeight = FontWeight.SemiBold) },
-            actions = { BrandMark() },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-                titleContentColor = MaterialTheme.colorScheme.onBackground
-            )
-        )
-        ScrollableTabRow(
-            selectedTabIndex = tab,
-            edgePadding = 8.dp,
-            containerColor = MaterialTheme.colorScheme.background
-        ) {
-            tabs.forEachIndexed { i, t ->
-                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(t) })
-            }
-        }
+        PageHeader("Music")
+        PageTabs(tabs, tab) { tab = it }
         when (tab) {
             0 -> RadioTab(vm, onOpenPlayer)
             1 -> LibraryGate(vm) { SongsTab(vm, onOpenPlayer) }
@@ -246,6 +224,13 @@ private fun RadioTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
     var pickingState by remember { mutableStateOf(false) }
 
     val play: (Station) -> Unit = { vm.player.playStation(it); onOpenPlayer() }
+    // The dial shows the station that's on, or else the first favorite, ready to go.
+    // Without the play position, which would redo this page twice a second.
+    val player = vm.player.state.collectAsStateWithLifecycle()
+    val playing by remember { derivedStateOf { player.value.copy(positionMs = 0L, durationMs = 0L) } }
+    val current by vm.player.currentStation.collectAsStateWithLifecycle()
+    val onAir = current?.takeIf { playing.kind == MediaKind.Radio && playing.hasMedia }
+    val tuned = onAir ?: favorites.firstOrNull()
     val showLocal: (String) -> Unit = { code -> genre = LOCAL; vm.searchLocal(code) }
 
     val listState = rememberLazyListState()
@@ -256,35 +241,39 @@ private fun RadioTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
         if (found) {
             // Favorites come first and can fill the screen, so bring the results up.
             repeat(2) { withFrameNanos { } }
-            listState.scrollToItem(2 + if (favorites.isEmpty()) 0 else favorites.size + 1)
+            listState.scrollToItem(
+                (if (tuned == null) 2 else 3) + if (favorites.isEmpty()) 0 else favorites.size + 1
+            )
         }
         found
     }
 
     LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
         item {
-            OutlinedTextField(
-                readOnly = typing.readOnly,
+            SearchBox(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search stations") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Clear, "Clear") }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {
-                    genre = ""
-                    vm.searchStations(name = query, label = "Results for \"$query\"")
-                    typing.finish()
-                }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).tvTyping(typing)
+                placeholder = "Search stations",
+                typing = typing,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = pageMargin(), vertical = 8.dp)
+            ) {
+                genre = ""
+                vm.searchStations(name = query, label = "Results for \"$query\"")
+                typing.finish()
+            }
+        }
+        if (tuned != null) item(key = "dial") {
+            TunedDial(
+                station = tuned,
+                onAir = onAir != null,
+                playing = playing,
+                onToggle = { if (onAir != null) vm.player.togglePlayPause() else vm.player.playStation(tuned) },
+                onOpenPlayer = onOpenPlayer
             )
         }
         item {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp),
+                contentPadding = PaddingValues(horizontal = pageMargin()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {
@@ -316,17 +305,17 @@ private fun RadioTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
             }
         }
         if (favorites.isNotEmpty()) {
-            item { SectionHeader("Favorites") }
+            item { ListHeading("Favorites") }
             items(favorites, key = { "fav-" + it.uuid }) { st ->
                 StationRow(st, isFavorite = true, onClick = { play(st) }, onStar = { vm.store.toggleFavorite(st) })
             }
         }
         if (genre == LOCAL) item {
-            TextButton(onClick = { pickingState = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            TextButton(onClick = { pickingState = true }, modifier = Modifier.padding(horizontal = pageMargin() - 12.dp)) {
                 Text("Change state")
             }
         }
-        item { SectionHeader(label) }
+        item { ListHeading(label) }
         when {
             loading -> item {
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -334,7 +323,7 @@ private fun RadioTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
                 }
             }
             error != null -> item {
-                Text(error!!, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(error!!, Modifier.padding(horizontal = pageMargin(), vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             else -> itemsIndexed(stations, key = { _, it -> it.uuid }) { i, st ->
                 StationRow(
@@ -381,6 +370,42 @@ private fun StatePickerDialog(current: String, onDismiss: () -> Unit, onPick: (S
     )
 }
 
+/** The radio dial above the stations, with a button to start or pause what it is tuned to. */
+@Composable
+private fun TunedDial(
+    station: Station,
+    onAir: Boolean,
+    playing: PlayerUiState,
+    onToggle: () -> Unit,
+    onOpenPlayer: () -> Unit
+) {
+    val song = if (onAir && playing.title != station.name) playing.title else ""
+    // A TV remote gets one stop here, the button; the bar below opens the player.
+    val tap = if (onAir && !LocalIsTv.current) Modifier.clickable(onClick = onOpenPlayer) else Modifier
+    StationDial(
+        name = station.name,
+        detail = song.ifBlank { stationDetail(station) },
+        freq = remember(station.name) { radioFreq(station.name) },
+        modifier = Modifier.padding(vertical = 10.dp).then(tap)
+    ) {
+        Spacer(Modifier.width(12.dp))
+        RoundPlayButton(
+            isPlaying = onAir && playing.isPlaying,
+            isBuffering = onAir && playing.isBuffering,
+            onClick = onToggle,
+            size = 60.dp,
+            fill = DialInk,
+            ink = DialGlass
+        )
+    }
+}
+
+/** Kind of music and country, for under a station's name. */
+fun stationDetail(st: Station): String = listOf(
+    st.tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }.take(3).joinToString(", "),
+    st.country
+).filter { it.isNotBlank() }.joinToString(" • ")
+
 @Composable
 private fun StationRow(
     st: Station,
@@ -390,13 +415,18 @@ private fun StationRow(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = pageMargin(), vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        StationArt(st.favicon, Modifier.size(48.dp))
-        Spacer(Modifier.width(12.dp))
+        val freq = remember(st.name) { radioFreq(st.name) }
+        Box(Modifier.width(76.dp), contentAlignment = Alignment.CenterStart) {
+            if (freq != null) Text(
+                freq.text, style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false
+            ) else StationArt(st.favicon, Modifier.size(50.dp), corner = 8)
+        }
         Column(Modifier.weight(1f)) {
-            Text(st.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+            Text(st.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             val sub = listOfNotNull(
                 if (st.plays > 0) "${compactCount(st.plays)} plays today" else null,
                 st.tags.split(',').take(2).joinToString(", ").ifBlank { null },
@@ -408,13 +438,12 @@ private fun StationRow(
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        IconButton(onClick = onStar) {
-            Icon(
-                if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",
-                tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        IconTap(
+            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+            if (isFavorite) "Remove favorite" else "Add favorite",
+            onStar,
+            tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -454,14 +483,6 @@ fun SongArt(modifier: Modifier = Modifier, corner: Int = 10) {
     }
 }
 
-@Composable
-private fun SectionHeader(text: String) {
-    Text(
-        text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
-    )
-}
-
 /* ======================= Library ======================= */
 
 /** Asks for permission to read music on the phone; recordings show either way. */
@@ -475,7 +496,7 @@ private fun LibraryGate(vm: MusicViewModel, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         if (!granted) {
             Row(
-                Modifier.fillMaxWidth().padding(16.dp)
+                Modifier.fillMaxWidth().padding(horizontal = pageMargin(), vertical = 12.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .padding(12.dp),
@@ -505,16 +526,14 @@ private fun SongsTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
     SongList(
         songs = shown, vm = vm, onOpenPlayer = onOpenPlayer,
         header = {
-            OutlinedTextField(
-                readOnly = typing.readOnly,
-                value = filter, onValueChange = { filter = it },
-                placeholder = { Text("Filter songs") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { typing.finish() }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).tvTyping(typing)
-            )
+            SearchBox(
+                value = filter,
+                onValueChange = { filter = it },
+                placeholder = "Filter songs",
+                typing = typing,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = pageMargin(), vertical = 8.dp),
+                action = ImeAction.Done
+            ) { typing.finish() }
         },
         emptyText = "No music yet. Record songs from the Radio tab, or copy music files onto your phone."
     )
@@ -546,7 +565,7 @@ private fun GroupTab(vm: MusicViewModel, byArtist: Boolean, onOpenPlayer: () -> 
         items(groups.keys.toList(), key = { it }) { name ->
             val count = groups[name]?.size ?: 0
             Row(
-                Modifier.fillMaxWidth().clickable { open = name }.padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().clickable { open = name }.padding(horizontal = pageMargin(), vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SongArt(Modifier.size(44.dp))
@@ -588,14 +607,14 @@ private fun PlaylistsTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
 
     LazyColumn(Modifier.fillMaxSize()) {
         item {
-            OutlinedButton(onClick = { creating = true }, modifier = Modifier.padding(16.dp)) {
+            OutlinedButton(onClick = { creating = true }, modifier = Modifier.padding(horizontal = pageMargin(), vertical = 12.dp)) {
                 Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text("New playlist")
             }
         }
         if (playlists.isEmpty()) item { EmptyText("No playlists yet.") }
         items(playlists, key = { it.id }) { p ->
             Row(
-                Modifier.fillMaxWidth().clickable { openId = p.id }.padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier.fillMaxWidth().clickable { openId = p.id }.padding(horizontal = pageMargin(), vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, Modifier.size(36.dp),
@@ -630,7 +649,7 @@ private fun SongList(
             item { EmptyText(emptyText) }
         } else {
             item {
-                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(horizontal = pageMargin()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { vm.player.playSongs(songs, 0, shuffle = true); onOpenPlayer() }) {
                         Icon(Icons.Rounded.Shuffle, null); Spacer(Modifier.width(6.dp)); Text("Shuffle")
                     }
@@ -665,7 +684,7 @@ private fun SongRow(
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = pageMargin(), end = pageMargin() - 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SongArt(Modifier.size(44.dp))
@@ -681,7 +700,7 @@ private fun SongRow(
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "More") }
+            IconTap(Icons.Rounded.MoreVert, "More", { menu = true })
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
                     text = { Text("Add to playlist") },
@@ -763,17 +782,14 @@ private fun NameDialog(title: String, onDismiss: () -> Unit, onConfirm: (String)
 
 @Composable
 private fun BackHeader(title: String, onDelete: (() -> Unit)? = null, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (onDelete != null) IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, "Delete playlist") }
+    SubHeader(title, onBack) {
+        if (onDelete != null) IconTap(Icons.Rounded.Delete, "Delete playlist", onDelete)
     }
 }
 
 @Composable
 private fun EmptyText(text: String) {
-    Text(text, Modifier.fillMaxWidth().padding(24.dp),
+    Text(text, Modifier.fillMaxWidth().padding(horizontal = pageMargin(), vertical = 24.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 }
 
@@ -790,7 +806,7 @@ private fun HeardTab(vm: MusicViewModel) {
     LazyColumn(Modifier.fillMaxSize()) {
         items(heard, key = { it.artist + "|" + it.title + "|" + it.heardAt }) { h: HeardSong ->
             Row(
-                Modifier.fillMaxWidth().padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                Modifier.fillMaxWidth().padding(start = pageMargin(), end = pageMargin() - 12.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
@@ -803,7 +819,7 @@ private fun HeardTab(vm: MusicViewModel) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                IconButton(onClick = { vm.store.removeHeard(h) }) { Icon(Icons.Rounded.Delete, "Remove") }
+                IconTap(Icons.Rounded.Delete, "Remove", { vm.store.removeHeard(h) })
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }

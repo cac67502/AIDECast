@@ -30,27 +30,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -65,7 +58,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -144,30 +136,16 @@ private val tvCategories = listOf(
 
 /* ======================= Channel list ======================= */
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TvScreen(onOpenPlayer: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(0) }
     val liveVm: TvViewModel = viewModel()
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("TV", fontWeight = FontWeight.SemiBold) },
-            actions = {
-                if (tab == 0) IconButton(onClick = { liveVm.load(true) }) { Icon(Icons.Rounded.Refresh, "Refresh list") }
-                BrandMark()
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-                titleContentColor = MaterialTheme.colorScheme.onBackground
-            )
-        )
-        androidx.compose.material3.TabRow(
-            selectedTabIndex = tab,
-            containerColor = MaterialTheme.colorScheme.background
-        ) {
-            androidx.compose.material3.Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Live TV") })
-            androidx.compose.material3.Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Movies") })
-        }
+        PageHeader("TV", actions = {
+            if (tab == 0) IconTap(Icons.Rounded.Refresh, "Refresh list", { liveVm.load(true) })
+            Spacer(Modifier.width(8.dp))
+        })
+        PageTabs(listOf("Live TV", "Movies"), tab) { tab = it }
         if (tab == 0) LiveTvTab(onOpenPlayer, liveVm) else MoviesTab(onOpenPlayer)
     }
 }
@@ -202,24 +180,17 @@ private fun LiveTvTab(onOpenPlayer: () -> Unit, vm: TvViewModel) {
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
             item {
-                OutlinedTextField(
-                    readOnly = typing.readOnly,
+                SearchBox(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search channels") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Clear, "Clear") }
-                    },
-                    singleLine = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { typing.finish() }),
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).tvTyping(typing)
-                )
+                    placeholder = "Search channels",
+                    typing = typing,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = pageMargin(), vertical = 8.dp)
+                ) { typing.finish() }
             }
             item {
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    contentPadding = PaddingValues(horizontal = pageMargin()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     item {
@@ -239,18 +210,18 @@ private fun LiveTvTab(onOpenPlayer: () -> Unit, vm: TvViewModel) {
                 }
             }
             if (category == TV_LOCAL) item {
-                TextButton(onClick = { pickingState = true }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                TextButton(onClick = { pickingState = true }, modifier = Modifier.padding(horizontal = pageMargin() - 12.dp)) {
                     Text("Change state")
                 }
             }
             if (favorites.isNotEmpty() && category == TV_ALL && query.isBlank()) {
-                item { TvHeader("Favorites") }
+                item { ListHeading("Favorites") }
                 items(favorites, key = { "fav-" + it.id }) { ch ->
                     ChannelRow(ch, true, onClick = { play(ch) }, onStar = { vm.store.toggleTvFavorite(ch) })
                 }
             }
             item {
-                TvHeader(
+                ListHeading(
                     when (category) {
                         TV_LOCAL -> "Local: " + (usStates[localState] ?: localState)
                         TV_ALL -> "All channels (${shown.size})"
@@ -318,13 +289,13 @@ private fun ChannelRow(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = pageMargin(), vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ChannelLogo(ch.logo, Modifier.size(width = 64.dp, height = 40.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(ch.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+            Text(ch.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             val sub = listOfNotNull(
                 ch.categories.take(2).joinToString(", ").ifBlank { null },
                 if (ch.part24) "part-time" else null
@@ -334,13 +305,12 @@ private fun ChannelRow(
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        IconButton(onClick = onStar) {
-            Icon(
-                if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",
-                tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        IconTap(
+            if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+            if (isFavorite) "Remove favorite" else "Add favorite",
+            onStar,
+            tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -364,16 +334,8 @@ private fun ChannelLogo(url: String?, modifier: Modifier) {
 }
 
 @Composable
-private fun TvHeader(text: String) {
-    Text(
-        text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
-    )
-}
-
-@Composable
 private fun TvEmpty(text: String) {
-    Text(text, Modifier.fillMaxWidth().padding(24.dp),
+    Text(text, Modifier.fillMaxWidth().padding(horizontal = pageMargin(), vertical = 24.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 }
 
@@ -451,7 +413,6 @@ private fun PlayerView.addSleepButton(onClick: () -> Unit) {
     row.addView(button, (row.childCount - 1).coerceAtLeast(0))
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TvPlayerScreen(onBack: () -> Unit) {
     val channel by ServiceLocator.player.currentChannel.collectAsStateWithLifecycle()
@@ -489,35 +450,29 @@ fun TvPlayerScreen(onBack: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             TvVideo(Modifier.fillMaxSize())
             // On a TV, Back on the remote leaves the player, so no on-screen button is needed.
-            if (!isTv) IconButton(onClick = { fullscreen = false }, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                Icon(Icons.Rounded.FullscreenExit, "Exit full screen", tint = Color.White)
-            }
+            if (!isTv) IconTap(
+                Icons.Rounded.FullscreenExit, "Exit full screen", { fullscreen = false },
+                Modifier.align(Alignment.TopEnd).padding(8.dp), tint = Color.White
+            )
         }
         return
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(movie?.title ?: channel?.name ?: episode?.title ?: "TV", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-            actions = {
-                channel?.let { ch ->
-                    val fav = favorites.any { it.id == ch.id }
-                    IconButton(onClick = { ServiceLocator.music.toggleTvFavorite(ch) }) {
-                        Icon(if (fav) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favorite",
-                            tint = if (fav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (!isTv) CastButton()
-                IconButton(onClick = { fullscreen = true }) { Icon(Icons.Rounded.Fullscreen, "Full screen") }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-                titleContentColor = MaterialTheme.colorScheme.onBackground
-            )
-        )
+        SubHeader(movie?.title ?: channel?.name ?: episode?.title ?: "TV", onBack) {
+            channel?.let { ch ->
+                val fav = favorites.any { it.id == ch.id }
+                IconTap(
+                    if (fav) Icons.Rounded.Star else Icons.Rounded.StarBorder, "Favorite",
+                    { ServiceLocator.music.toggleTvFavorite(ch) },
+                    tint = if (fav) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            CastButton()
+            IconTap(Icons.Rounded.Fullscreen, "Full screen", { fullscreen = true })
+        }
         TvVideo(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-        Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(horizontal = pageMargin(), vertical = 12.dp).verticalScroll(rememberScrollState())) {
             SleepButton()
             channel?.let { ch ->
                 if (ch.categories.isNotEmpty()) Text(

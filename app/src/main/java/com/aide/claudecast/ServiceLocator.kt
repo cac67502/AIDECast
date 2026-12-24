@@ -66,7 +66,13 @@ object ServiceLocator {
         )
         player = PlayerController(
             context = app,
-            onPersistPosition = { id, ms -> if (!id.startsWith("live:")) store.savePosition(id, ms) },
+            onPersistPosition = { id, ms ->
+                if (!id.startsWith("live:")) {
+                    store.savePosition(id, ms)
+                    player.currentEpisode.value?.takeIf { it.id == id }
+                        ?.let { store.saveLastPlayed(it, player.state.value.durationMs) }
+                }
+            },
             resumePositionProvider = { id -> store.getPosition(id) }
         )
         player.onMoviePosition = { id, pos, dur -> movies.saveResume(id, pos, dur) }

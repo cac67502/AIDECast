@@ -1,6 +1,6 @@
 # ClaudeCast
 
-A private, all-in-one Android media app, themed in Claude's clay-and-cream palette:
+A private, all-in-one Android media app that looks like a lit radio dial:
 **podcasts, internet radio, music library, free live TV and public-domain movies**, with
 casting to a DLNA TV, and a TV mode for Fire TV sticks. Built for a Pixel 10 Pro XL,
 a Samsung TV and a Fire TV Stick.
@@ -15,6 +15,13 @@ source is open and keyless:
 - **Radio:** Radio Browser (~50k free stations).
 - **Live TV:** community iptv-org lists, filtered to official free services only.
 - **Movies:** free feature films from the Internet Archive.
+
+## Look
+
+- Big artwork melts into the page, and each show colors its own page.
+- A glowing amber dial with a red needle: drag it to move through an episode or song, or see
+  where a radio station sits on it. On a TV your shows stand on the dial, and left and right tune it.
+- Dark by default, with a light theme in Settings.
 
 ## What it does
 
@@ -56,8 +63,7 @@ source is open and keyless:
   focus ring for remote-control navigation, and channels and video that open full screen
   (Back leaves the player). Search boxes open the on-screen keyboard only when OK is
   pressed, so Up and Down can move past them. After a search the remote lands on the first
-  result, and Back while typing leaves the box but stays on the page. The podcast grid
-  adapts to the wide screen.
+  result, and Back while typing leaves the box but stays on the page.
 - Live channels that fall too far behind rejoin the live edge on their own, and the screen
   stays awake while video plays.
 - Optionally opens by itself when the device boots. Cast buttons and picture-in-picture
@@ -103,6 +109,11 @@ sync, or run `gradle testDebugUnitTest assembleDebug`.
 - Value 4 Value is display-only; sending sats would need a Lightning wallet.
 - Podcast discovery is limited to Apple's directory; any RSS feed works once you have
   its URL.
+
+## Licenses
+
+- The Barlow fonts are by The Barlow Project Authors, under the SIL Open Font License 1.1
+  ([licenses/Barlow-OFL.txt](licenses/Barlow-OFL.txt)).
 
 ## Package
 

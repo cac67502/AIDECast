@@ -6,38 +6,33 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +45,7 @@ import com.aide.claudecast.data.Episode
 import com.aide.claudecast.data.LiveItem
 import com.aide.claudecast.data.Podcast
 import com.aide.claudecast.data.feedErrorText
+import com.aide.claudecast.ui.theme.LocalIsTv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -135,7 +131,6 @@ class PodcastDetailViewModel : ViewModel() {
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PodcastDetailScreen(
     feedUrl: String,
@@ -145,25 +140,11 @@ fun PodcastDetailScreen(
 ) {
     LaunchedEffect(feedUrl) { vm.load(feedUrl) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val colors = rememberShowColors(state.podcast?.artworkUrl)
+    PageTint(colors.page)
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = {
-                Text(
-                    state.podcast?.title ?: "Podcast",
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-            },
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-                titleContentColor = MaterialTheme.colorScheme.onBackground
-            )
-        )
+        SubHeader("", onBack)
 
         // Always there, so the list doesn't jump when the check for new episodes ends.
         Box(Modifier.fillMaxWidth().height(2.dp)) {
@@ -178,43 +159,11 @@ fun PodcastDetailScreen(
             )
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 item {
-                    val p = state.podcast
-                    Row(Modifier.padding(16.dp)) {
-                        Artwork(p?.artworkUrl, modifier = Modifier.size(110.dp), corner = 14)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                p?.title.orEmpty(),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Text(
-                                p?.author.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            if (state.subscribed) {
-                                OutlinedButton(onClick = { vm.toggleSubscribe() }) {
-                                    Icon(Icons.Rounded.Check, null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Subscribed")
-                                }
-                            } else {
-                                Button(
-                                    onClick = { vm.toggleSubscribe() },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.primary
-                                    )
-                                ) { Text("Subscribe") }
-                            }
-                        }
-                    }
+                    ShowBanner(state.podcast, colors.accent, state.subscribed) { vm.toggleSubscribe() }
                 }
                 if (state.error != null) item {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = pageMargin()),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -243,13 +192,44 @@ fun PodcastDetailScreen(
     }
 }
 
+/** The show's artwork melting into the page, with its name and the Subscribe button on it. */
+@Composable
+private fun ShowBanner(show: Podcast?, accent: Color, subscribed: Boolean, onSubscribe: () -> Unit) {
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    Box(Modifier.fillMaxWidth().height(if (wide) 230.dp else 330.dp)) {
+        ArtBackdrop(
+            show?.artworkUrl,
+            if (wide) Modifier.align(Alignment.CenterEnd).width(460.dp).fillMaxHeight() else Modifier.fillMaxSize(),
+            top = 0.15f, bottom = if (wide) 0.3f else 0.6f, fadeStart = wide
+        )
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth(if (wide) 0.6f else 1f)
+                .padding(start = pageMargin(), end = pageMargin(), bottom = 14.dp)
+        ) {
+            Text(
+                show?.author.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = accent,
+                maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                show?.title.orEmpty(),
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2, overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(12.dp))
+            if (subscribed) QuietButton("Subscribed", Icons.Rounded.Check, onSubscribe)
+            else AmberButton("Subscribe", null, onSubscribe)
+        }
+    }
+}
+
 /** A live show: red LIVE badge + Listen live when on the air, or its start time when scheduled. */
 @Composable
 private fun LiveBanner(item: LiveItem, nowSec: Long, onPlay: () -> Unit) {
     val onAir = item.isLive(nowSec)
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = pageMargin(), vertical = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f))
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -281,11 +261,11 @@ private fun LiveBanner(item: LiveItem, nowSec: Long, onPlay: () -> Unit) {
 private fun EpisodeRow(ep: Episode, onPlay: () -> Unit, onWatch: () -> Unit) {
     // On a TV the row itself isn't selectable; the remote moves between its buttons
     // (camera, play) instead, so each choice can be reached with left and right.
-    val isTv = com.aide.claudecast.TvMode.isTv(androidx.compose.ui.platform.LocalContext.current)
+    val isTv = LocalIsTv.current
     Row(
         modifier = Modifier.fillMaxWidth()
             .then(if (isTv) Modifier else Modifier.clickable(onClick = onPlay))
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(start = pageMargin(), end = pageMargin() - 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Top
     ) {
         Column(Modifier.weight(1f)) {
@@ -298,7 +278,7 @@ private fun EpisodeRow(ep: Episode, onPlay: () -> Unit, onWatch: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                ep.title, style = MaterialTheme.typography.bodyMedium,
+                ep.title, style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2, overflow = TextOverflow.Ellipsis
             )
@@ -309,22 +289,9 @@ private fun EpisodeRow(ep: Episode, onPlay: () -> Unit, onWatch: () -> Unit) {
                 if (ep.videoUrl != null) Pc20Tag("Video")
             }
         }
-        if (ep.videoUrl != null) {
-            IconButton(onClick = onWatch) {
-                Icon(
-                    Icons.Rounded.Videocam, contentDescription = "Watch video",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-        }
-        IconButton(onClick = onPlay) {
-            Icon(
-                Icons.Rounded.PlayCircle, contentDescription = "Play",
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(34.dp)
-            )
-        }
+        val amber = MaterialTheme.colorScheme.primary
+        if (ep.videoUrl != null) IconTap(Icons.Rounded.Videocam, "Watch video", onWatch, iconSize = 32.dp, tint = amber)
+        IconTap(Icons.Rounded.PlayCircle, "Play", onPlay, iconSize = 38.dp, tint = amber)
     }
 }
 

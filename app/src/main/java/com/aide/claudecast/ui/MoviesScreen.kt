@@ -21,22 +21,16 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.Movie
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -140,27 +133,22 @@ fun MoviesTab(onOpenPlayer: () -> Unit, vm: MoviesViewModel = viewModel()) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 110.dp),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
+        contentPadding = PaddingValues(start = pageMargin(), end = pageMargin(), bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            OutlinedTextField(
-                readOnly = typing.readOnly,
+            SearchBox(
                 value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Search movies, actors, directors") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) IconButton(onClick = {
-                        query = ""; vm.search("", genre)
-                    }) { Icon(Icons.Rounded.Clear, "Clear") }
+                onValueChange = {
+                    // Emptying the box brings the full list back.
+                    if (it.isEmpty() && query.isNotEmpty()) vm.search("", genre)
+                    query = it
                 },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { vm.search(query, genre); typing.finish() }),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).tvTyping(typing)
-            )
+                placeholder = "Search movies, actors, directors",
+                typing = typing,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+            ) { vm.search(query, genre); typing.finish() }
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -183,7 +171,7 @@ fun MoviesTab(onOpenPlayer: () -> Unit, vm: MoviesViewModel = viewModel()) {
                 Poster(m, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
                 Spacer(Modifier.height(4.dp))
                 Text(m.title, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall)
+                    style = MaterialTheme.typography.labelLarge)
                 if (m.year.isNotBlank()) Text(m.year, style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

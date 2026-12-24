@@ -1,7 +1,8 @@
 package com.aide.claudecast.ui
 
 import android.util.Base64
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -9,19 +10,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.LiveTv
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -80,8 +79,16 @@ fun ClaudeCastRoot() {
 
     val openPodcast: (String) -> Unit = { feedUrl -> nav.navigate("podcast/${encodeArg(feedUrl)}") }
 
+    val pageColors = remember { PageColors() }
+    val shade = animateColorAsState(
+        pageColors.current ?: MaterialTheme.colorScheme.background, tween(450), label = "page"
+    )
+    CompositionLocalProvider(LocalPageColors provides pageColors, LocalPageShade provides shade) {
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        // The page's colour is drawn here, so gliding to another one doesn't redo the page.
+        modifier = Modifier.drawBehind { drawRect(shade.value) },
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             if (showBars) {
                 Column {
@@ -98,36 +105,17 @@ fun ClaudeCastRoot() {
                             onClick = { nav.navigate("player") }
                         )
                     }
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        bottomDests.forEach { dest ->
-                            val selected = backStack?.destination?.hierarchy?.any { it.route == dest.route } == true
-                            // On a TV the orange marks the item the remote is on, not the open tab.
-                            val tvMode = com.aide.claudecast.TvMode.isTv(androidx.compose.ui.platform.LocalContext.current)
-                            val source = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                            val focused by source.collectIsFocusedAsState()
-                            val lit = if (tvMode) focused else selected
-                            NavigationBarItem(
-                                interactionSource = source,
-                                selected = lit,
-                                onClick = {
-                                    nav.navigate(dest.route) {
-                                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = { Icon(dest.icon, contentDescription = dest.label) },
-                                label = { Text(dest.label) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                    indicatorColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
+                    NavBar(
+                        items = bottomDests,
+                        isOpen = { dest -> backStack?.destination?.hierarchy?.any { it.route == dest.route } == true },
+                        onOpen = { dest ->
+                            nav.navigate(dest.route) {
+                                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
-                    }
+                    )
                 }
             }
         }
@@ -138,7 +126,10 @@ fun ClaudeCastRoot() {
             modifier = Modifier.fillMaxSize().padding(padding)
         ) {
             composable(Dest.Library.route) {
-                LibraryScreen(onOpenPodcast = openPodcast)
+                LibraryScreen(
+                    onOpenPodcast = openPodcast,
+                    onOpenPlayer = { nav.navigate("player") { launchSingleTop = true } }
+                )
             }
             composable(Dest.Music.route) {
                 MusicScreen(onOpenPlayer = { nav.navigate("player") })
@@ -164,6 +155,7 @@ fun ClaudeCastRoot() {
                     PlayerScreen(onBack = { nav.popBackStack() })
             }
         }
+    }
     }
 }
 

@@ -22,7 +22,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -49,10 +48,13 @@ fun CastButton() {
     if (com.aide.claudecast.TvMode.isTv(androidx.compose.ui.platform.LocalContext.current)) return
     val cast by ServiceLocator.caster.state.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }) {
-        if (cast.device != null) Icon(Icons.Rounded.CastConnected, "Casting", tint = MaterialTheme.colorScheme.primary)
-        else Icon(Icons.Rounded.Cast, "Cast to TV")
-    }
+    val casting = cast.device != null
+    IconTap(
+        if (casting) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
+        if (casting) "Casting" else "Cast to TV",
+        { open = true },
+        tint = if (casting) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+    )
     if (open) CastDialog(onDismiss = { open = false })
 }
 
