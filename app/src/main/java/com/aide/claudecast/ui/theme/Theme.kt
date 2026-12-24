@@ -21,7 +21,7 @@ val ClaudeClay = Color(0xFFD97757)
 val ClaudeClayDeep = Color(0xFFC15F3C)
 val ClaudeClayDim = Color(0xFFA9512E)
 
-// The glow of an old radio dial
+// The glow of lit glass
 val Amber = Color(0xFFFF9A55)
 val AmberInk = Color(0xFF2A1206)
 
@@ -48,7 +48,7 @@ private val DarkColors = darkColorScheme(
     onPrimaryContainer = Cream,
     secondary = Tan,
     onSecondary = Color(0xFF26201A),
-    // Chosen chips: cream, so they stand apart from the orange of the dial.
+    // Chosen chips: cream, so they stand apart from the orange buttons.
     secondaryContainer = WarmText,
     onSecondaryContainer = AmberInk,
     tertiary = Sage,
@@ -97,7 +97,7 @@ private val LightColors = lightColorScheme(
     onError = Color(0xFFFFFFFF)
 )
 
-/* ----- Lettering: Barlow, with its condensed cut for anything that reads like a dial ----- */
+/* ----- Lettering: Barlow, with its condensed cut for titles and labels ----- */
 val Barlow = FontFamily(
     Font(R.font.barlow_regular, FontWeight.Normal),
     Font(R.font.barlow_medium, FontWeight.Medium),

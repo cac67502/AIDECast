@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -271,7 +272,7 @@ fun QuietButton(label: String, icon: ImageVector?, onClick: () -> Unit, modifier
     }
 }
 
-/** The big round play and pause button. [ink] and [fill] swap on the amber glass of the dial. */
+/** The big round play and pause button: the glass ball of the icon. [ring] marks it for a TV remote. */
 @Composable
 fun RoundPlayButton(
     isPlaying: Boolean,
@@ -279,15 +280,16 @@ fun RoundPlayButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 76.dp,
-    fill: Color = MaterialTheme.colorScheme.primary,
-    ink: Color = MaterialTheme.colorScheme.onPrimary
+    ring: Color = MaterialTheme.colorScheme.onBackground
 ) {
     val isTv = LocalIsTv.current
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     Box(
-        modifier.size(size).clip(CircleShape).background(fill)
-            .border(4.dp, if (isTv && focused) MaterialTheme.colorScheme.onBackground else Color.Transparent, CircleShape)
+        modifier.size(size)
+            .drawBehind { drawGlassBall(center, this.size.minDimension / 2) }
+            .clip(CircleShape)
+            .border(4.dp, if (isTv && focused) ring else Color.Transparent, CircleShape)
             .clickable(
                 interactionSource = source,
                 indication = if (isTv) null else LocalIndication.current,
@@ -297,11 +299,11 @@ fun RoundPlayButton(
         contentAlignment = Alignment.Center
     ) {
         if (isBuffering && !isPlaying) CircularProgressIndicator(
-            Modifier.size(size * 0.4f), color = ink, strokeWidth = 3.dp
+            Modifier.size(size * 0.4f), color = GlassInk, strokeWidth = 3.dp
         ) else Icon(
             if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             if (isPlaying) "Pause" else "Play",
-            Modifier.size(size * 0.55f), tint = ink
+            Modifier.size(size * 0.55f), tint = GlassInk
         )
     }
 }

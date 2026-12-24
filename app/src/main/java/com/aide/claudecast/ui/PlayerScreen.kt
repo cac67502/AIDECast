@@ -186,16 +186,7 @@ private fun NowPlaying(
                 }
             }
 
-            SeekDial(state.positionMs, state.durationMs, { vm.player.seekTo(it) })
-            if (state.durationMs > 0) Row(
-                Modifier.fillMaxWidth().padding(horizontal = margin).padding(top = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                val soft = MaterialTheme.colorScheme.onSurfaceVariant
-                Text("-" + Format.clock((state.durationMs - state.positionMs).coerceAtLeast(0L)),
-                    style = MaterialTheme.typography.labelMedium, color = soft)
-                Text(Format.clock(state.durationMs), style = MaterialTheme.typography.labelMedium, color = soft)
-            }
+            SeekBar(state.positionMs, state.durationMs, { vm.player.seekTo(it) })
 
             if (wide) Row(
                 Modifier.fillMaxWidth().padding(horizontal = margin, vertical = 10.dp),

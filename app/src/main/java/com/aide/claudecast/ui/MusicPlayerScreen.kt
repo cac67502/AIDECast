@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,7 +52,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import com.aide.claudecast.ServiceLocator
 import com.aide.claudecast.data.HeardSong
-import com.aide.claudecast.data.radioFreq
 import com.aide.claudecast.data.splitStreamTitle
 import com.aide.claudecast.playback.MediaKind
 import com.aide.claudecast.ui.theme.LocalIsTv
@@ -94,7 +94,7 @@ private fun SongPlayer() {
 
     // Capped so the art stays a sensible size on a wide TV screen. widthIn must come
     // first, or the fixed fillMaxWidth size wins and the cap does nothing.
-    val artCap = if (LocalIsTv.current) 130.dp else 320.dp
+    val artCap = if (LocalIsTv.current) 160.dp else 320.dp
     Spacer(Modifier.height(8.dp))
     SongArt(Modifier.widthIn(max = artCap).fillMaxWidth(0.76f).aspectRatio(1f), corner = 10)
     Spacer(Modifier.height(16.dp))
@@ -108,13 +108,7 @@ private fun SongPlayer() {
         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = margin)
     )
     Spacer(Modifier.height(18.dp))
-    SeekDial(state.positionMs, state.durationMs, { player.seekTo(it) })
-    Row(Modifier.fillMaxWidth().padding(horizontal = margin).padding(top = 6.dp)) {
-        val soft = MaterialTheme.colorScheme.onSurfaceVariant
-        Text("-" + Format.clock((state.durationMs - state.positionMs).coerceAtLeast(0L)), style = MaterialTheme.typography.labelMedium, color = soft)
-        Spacer(Modifier.weight(1f))
-        Text(Format.clock(state.durationMs), style = MaterialTheme.typography.labelMedium, color = soft)
-    }
+    SeekBar(state.positionMs, state.durationMs, { player.seekTo(it) })
     Spacer(Modifier.height(8.dp))
     Row(
         Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = 12.dp),
@@ -160,23 +154,23 @@ private fun RadioPlayer() {
         heard.any { it.title.equals(title, true) && it.artist.equals(artist, true) }
 
     Spacer(Modifier.height(12.dp))
-    StationDial(st.name, stationDetail(st), remember(st.name) { radioFreq(st.name) })
+    StationPanel(st, stationDetail(st), art = if (LocalIsTv.current) 84.dp else 96.dp)
 
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = margin, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
+    // As high as a song with its artist, so the buttons stay put when one shows up.
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = margin, vertical = 18.dp).heightIn(min = 82.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        StationArt(st.favicon, Modifier.size(if (LocalIsTv.current) 92.dp else 120.dp), corner = 8)
-        Spacer(Modifier.width(18.dp))
-        Column(Modifier.weight(1f)) {
-            Surface(color = MaterialTheme.colorScheme.error, shape = RoundedCornerShape(4.dp)) {
-                Text("LIVE", Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
-                    color = Color.White, style = MaterialTheme.typography.labelMedium)
-            }
+        Surface(color = MaterialTheme.colorScheme.error, shape = RoundedCornerShape(4.dp)) {
+            Text("LIVE", Modifier.padding(horizontal = 8.dp, vertical = 1.dp),
+                color = Color.White, style = MaterialTheme.typography.labelMedium)
+        }
+        if (nowPlaying.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
             Text(
-                title.ifBlank { nowPlaying.ifBlank { st.name } },
-                style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis
+                title.ifBlank { nowPlaying }, style = MaterialTheme.typography.headlineSmall,
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
             if (artist.isNotBlank()) Text(
                 artist, style = MaterialTheme.typography.bodyMedium,

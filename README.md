@@ -1,6 +1,6 @@
 # ClaudeCast
 
-A private, all-in-one Android media app that looks like a lit radio dial:
+A private, all-in-one Android media app that looks like warm, lit glass:
 **podcasts, internet radio, music library, free live TV and public-domain movies**, with
 casting to a DLNA TV, and a TV mode for Fire TV sticks. Built for a Pixel 10 Pro XL,
 a Samsung TV and a Fire TV Stick.
@@ -19,8 +19,8 @@ source is open and keyless:
 ## Look
 
 - Big artwork melts into the page, and each show colors its own page.
-- A glowing amber dial with a red needle: drag it to move through an episode or song, or see
-  where a radio station sits on it.
+- Lit amber glass, like the ball in the icon: the play button is the ball, and a smaller one
+  slides along a glowing tube to move through an episode or song.
 - Dark by default, with a light theme in Settings.
 
 ## What it does

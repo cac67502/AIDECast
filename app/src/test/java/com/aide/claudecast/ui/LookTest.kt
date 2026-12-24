@@ -25,9 +25,12 @@ class LookTest {
     }
 
     @Test
-    fun dialNumbers() {
-        assertEquals(listOf("0", "50", "1h", "1h10", "2h05"), listOf(0, 50, 60, 70, 125).map(::dialLabel))
-        assertEquals(listOf(1, 5, 10), listOf(4, 30, 150).map { dialStepMin(it * 60_000L) })
+    fun spotsOnTheSeekBar() {
+        // A bar 1000 wide that starts and stops 100 from the sides.
+        val end = 3_600_000L
+        assertEquals(listOf(0L, end / 2, end), listOf(100f, 500f, 900f).map { seekSpot(it, 1000f, 100f, end) })
+        assertEquals(listOf(0L, end), listOf(-5f, 990f).map { seekSpot(it, 1000f, 100f, end) })
+        assertEquals(listOf(10_000L, 30_000L, 60_000L), listOf(0, 6, 20).map(::seekNudgeMs))
     }
 
     @Test

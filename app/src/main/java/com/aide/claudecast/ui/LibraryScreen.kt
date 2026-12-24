@@ -375,7 +375,7 @@ private fun PhoneShows(
                         PlayOffer(up, playing) { vm.play(up, onOpenPlayer) }
                     }
                 }
-                if (at.durationMs > 0) ProgressDial(at.positionMs, at.durationMs)
+                if (at.durationMs > 0) GlassProgress(at.positionMs, at.durationMs)
                 Spacer(Modifier.height(8.dp))
             }
         }

@@ -60,6 +60,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -79,6 +80,7 @@ import com.aide.claudecast.data.radioFreq
 import com.aide.claudecast.playback.MediaKind
 import com.aide.claudecast.playback.PlayerUiState
 import com.aide.claudecast.ui.theme.LocalIsTv
+import com.aide.claudecast.ui.theme.WarmText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -224,7 +226,7 @@ private fun RadioTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
     var pickingState by remember { mutableStateOf(false) }
 
     val play: (Station) -> Unit = { vm.player.playStation(it); onOpenPlayer() }
-    // The dial shows the station that's on, or else the first favorite, ready to go.
+    // The panel shows the station that's on, or else the first favorite, ready to go.
     // Without the play position, which would redo this page twice a second.
     val player = vm.player.state.collectAsStateWithLifecycle()
     val playing by remember { derivedStateOf { player.value.copy(positionMs = 0L, durationMs = 0L) } }
@@ -262,8 +264,8 @@ private fun RadioTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
                 typing.finish()
             }
         }
-        if (tuned != null) item(key = "dial") {
-            TunedDial(
+        if (tuned != null) item(key = "tuned") {
+            TunedStation(
                 station = tuned,
                 onAir = onAir != null,
                 playing = playing,
@@ -370,9 +372,9 @@ private fun StatePickerDialog(current: String, onDismiss: () -> Unit, onPick: (S
     )
 }
 
-/** The radio dial above the stations, with a button to start or pause what it is tuned to. */
+/** The station that is on, or ready to go, above the others, with a button to start or pause it. */
 @Composable
-private fun TunedDial(
+private fun TunedStation(
     station: Station,
     onAir: Boolean,
     playing: PlayerUiState,
@@ -380,22 +382,20 @@ private fun TunedDial(
     onOpenPlayer: () -> Unit
 ) {
     val song = if (onAir && playing.title != station.name) playing.title else ""
-    // A TV remote gets one stop here, the button; the bar below opens the player.
-    val tap = if (onAir && !LocalIsTv.current) Modifier.clickable(onClick = onOpenPlayer) else Modifier
-    StationDial(
-        name = station.name,
+    StationPanel(
+        station,
         detail = song.ifBlank { stationDetail(station) },
-        freq = remember(station.name) { radioFreq(station.name) },
-        modifier = Modifier.padding(vertical = 10.dp).then(tap)
+        modifier = Modifier.padding(top = 10.dp, bottom = 14.dp),
+        // A TV remote gets one stop here, the button; the bar below opens the player.
+        onClick = if (onAir && !LocalIsTv.current) onOpenPlayer else null
     ) {
         Spacer(Modifier.width(12.dp))
         RoundPlayButton(
             isPlaying = onAir && playing.isPlaying,
             isBuffering = onAir && playing.isBuffering,
             onClick = onToggle,
-            size = 60.dp,
-            fill = DialInk,
-            ink = DialGlass
+            size = 64.dp,
+            ring = WarmText
         )
     }
 }
@@ -454,13 +454,19 @@ private fun compactCount(n: Int): String = when {
 }
 
 @Composable
-fun StationArt(url: String?, modifier: Modifier = Modifier, corner: Int = 10) {
+fun StationArt(
+    url: String?,
+    modifier: Modifier = Modifier,
+    corner: Int = 10,
+    fill: Color = MaterialTheme.colorScheme.surfaceVariant,
+    ink: Color = MaterialTheme.colorScheme.onSurfaceVariant
+) {
     Box(
-        modifier.clip(RoundedCornerShape(corner.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier.clip(RoundedCornerShape(corner.dp)).background(fill),
         contentAlignment = Alignment.Center
     ) {
         val fallback: @Composable () -> Unit = {
-            Icon(Icons.Rounded.Radio, null, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            Icon(Icons.Rounded.Radio, null, tint = ink,
                 modifier = Modifier.fillMaxSize().padding(10.dp))
         }
         if (url.isNullOrBlank()) fallback()
