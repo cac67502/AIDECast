@@ -29,8 +29,9 @@
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.ClaudeCast">
 
-        <!-- The icon is a drawable, not a mipmap, and TVs get a plain wide picture: the Fire TV home screen
-             has trouble with other icons. It also keeps the old one if the name stays the same. -->
+        <!-- The icon is a drawable, not a mipmap. TVs get just the ball on a clear background: the Fire TV
+             home screen squeezes any icon into a square and puts it on a wide gray tile. It keeps a saved
+             copy until the Appstore's data is cleared and the stick restarted. -->
         <activity
             android:name=".MainActivity"
             android:icon="@drawable/ic_aidecast"
