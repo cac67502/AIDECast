@@ -34,9 +34,25 @@ class RadioApi(
     )
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** English-language stations by name and/or genre, most listened to (last 24h) first. */
-    suspend fun search(name: String = "", tag: String = "", limit: Int = 60): List<Station> =
-        query(mapOf("name" to name, "tag" to tag, "language" to "english"), limit)
+    /**
+     * English-language stations by name and/or genre, most listened to (last 24h) first.
+     * US stations only, unless [worldwide]. A search by name still includes the rest of the
+     * world, after the US ones, so a station like BBC Radio 2 can always be found.
+     */
+    suspend fun search(
+        name: String = "",
+        tag: String = "",
+        worldwide: Boolean = false,
+        limit: Int = 60
+    ): List<Station> {
+        val params = mapOf("name" to name, "tag" to tag, "language" to "english")
+        if (worldwide) return query(params, limit)
+        val us = runCatching { query(params + ("countrycode" to "US"), limit) }
+        if (name.isBlank()) return us.getOrThrow()
+        val all = runCatching { query(params, limit) }
+        if (us.isFailure && all.isFailure) throw us.exceptionOrNull()!!
+        return usFirst(us.getOrDefault(emptyList()), all.getOrDefault(emptyList()))
+    }
 
     /**
      * Stations in a US state, most listened to first. The directory lists some stations
@@ -106,3 +122,7 @@ class RadioApi(
         }.distinctBy { it.uuid }.sortedByDescending { it.plays }
     }
 }
+
+/** US stations, then the others, without repeats. Each part keeps its order. */
+internal fun usFirst(us: List<Station>, others: List<Station>): List<Station> =
+    (us + others).distinctBy { it.uuid }.sortedByDescending { it.country == "US" }

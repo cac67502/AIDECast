@@ -43,6 +43,7 @@ import com.aide.claudecast.ServiceLocator
 import com.aide.claudecast.data.Podcast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class LibraryViewModel : ViewModel() {
@@ -93,6 +94,10 @@ fun LibraryScreen(
             )
         )
         val typing = rememberTvTyping()
+        TvJumpToResults(typing) {
+            val result = searchVm.state.first { !it.loading }
+            query.isNotBlank() && result.results.isNotEmpty()
+        }
         OutlinedTextField(
             readOnly = typing.readOnly,
             value = query,
@@ -116,7 +121,7 @@ fun LibraryScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).tvTyping(typing)
         )
         if (showResults && query.isNotBlank()) {
-            SearchResults(searchState, onOpenPodcast)
+            SearchResults(searchState, onOpenPodcast, typing)
         } else if (subs.isEmpty()) {
             if (suggestions.isEmpty()) {
                 EmptyState(

@@ -1,12 +1,15 @@
 package com.aide.claudecast.data
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 
 class PodcastRepository(
     private val itunes: ItunesApi,
     private val feeds: FeedParser,
     private val store: LocalStore,
-    private val pc20: Pc20Fetcher
+    private val pc20: Pc20Fetcher,
+    private val saved: FeedStore
 ) {
     val subscriptions: StateFlow<List<Podcast>> get() = store.subscriptions
 
@@ -21,35 +24,42 @@ class PodcastRepository(
     suspend fun popular(): List<Podcast> =
         itunes.popular().also { list -> list.forEach { podcastCache[it.feedUrl] = it } }
 
-    private suspend fun loadFeed(feedUrl: String, forceRefresh: Boolean = false): ParsedFeed {
-        if (!forceRefresh) feedCache[feedUrl]?.let { return it }
-        return feeds.parse(feedUrl).also { feedCache[feedUrl] = it }
+    /** The last episode list we got for this show, from memory or the device. No network. */
+    suspend fun cachedFeed(feedUrl: String): ParsedFeed? =
+        feedCache[feedUrl] ?: withContext(Dispatchers.IO) { saved.load(feedUrl) }
+            ?.also { feedCache[feedUrl] = it }
+
+    /** Fetches the feed again, retrying short network problems. Saves it for subscribed shows. */
+    suspend fun refreshFeed(feedUrl: String): ParsedFeed {
+        val feed = withRetries { feeds.parse(feedUrl) }
+        feedCache[feedUrl] = feed
+        if (isSubscribed(feedUrl)) withContext(Dispatchers.IO) { saved.save(feed) }
+        return feed
     }
 
     /** Prefer the richer iTunes record for header art/title; fall back to the feed channel. */
-    suspend fun podcast(feedUrl: String): Podcast {
-        val fromFeed = loadFeed(feedUrl).podcast
-        val fromItunes = podcastCache[feedUrl]
-        return when {
-            fromItunes == null -> fromFeed
-            else -> fromItunes.copy(
-                description = fromItunes.description.ifBlank { fromFeed.description },
-                fundingUrl = fromItunes.fundingUrl ?: fromFeed.fundingUrl,
-                fundingMessage = fromItunes.fundingMessage ?: fromFeed.fundingMessage,
-                artworkUrl = fromItunes.artworkUrl ?: fromFeed.artworkUrl
-            )
-        }
+    fun header(feed: ParsedFeed): Podcast {
+        val fromFeed = feed.podcast
+        val fromItunes = podcastCache[fromFeed.feedUrl] ?: return fromFeed
+        return fromItunes.copy(
+            description = fromItunes.description.ifBlank { fromFeed.description },
+            fundingUrl = fromItunes.fundingUrl ?: fromFeed.fundingUrl,
+            fundingMessage = fromItunes.fundingMessage ?: fromFeed.fundingMessage,
+            artworkUrl = fromItunes.artworkUrl ?: fromFeed.artworkUrl
+        )
     }
 
-    suspend fun episodes(feedUrl: String, forceRefresh: Boolean = false): List<Episode> =
-        loadFeed(feedUrl, forceRefresh).episodes
-
-    /** Live shows from the (already loaded) feed; call after [episodes] with forceRefresh. */
-    suspend fun liveItems(feedUrl: String): List<LiveItem> = loadFeed(feedUrl).liveItems
-
     fun isSubscribed(feedUrl: String): Boolean = store.isSubscribed(feedUrl)
-    suspend fun subscribe(p: Podcast) = store.subscribe(p)
-    suspend fun unsubscribe(feedUrl: String) = store.unsubscribe(feedUrl)
+
+    suspend fun subscribe(p: Podcast) {
+        store.subscribe(p)
+        feedCache[p.feedUrl]?.let { withContext(Dispatchers.IO) { saved.save(it) } }
+    }
+
+    suspend fun unsubscribe(feedUrl: String) {
+        store.unsubscribe(feedUrl)
+        withContext(Dispatchers.IO) { saved.delete(feedUrl) }
+    }
 
     fun getPosition(episodeId: String): Long = store.getPosition(episodeId)
     suspend fun savePosition(episodeId: String, ms: Long) = store.savePosition(episodeId, ms)

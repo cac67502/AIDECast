@@ -2,6 +2,7 @@ package com.aide.claudecast
 
 import android.content.Context
 import com.aide.claudecast.data.FeedParser
+import com.aide.claudecast.data.FeedStore
 import com.aide.claudecast.data.ItunesApi
 import com.aide.claudecast.data.LocalStore
 import com.aide.claudecast.data.MusicLibrary
@@ -58,7 +59,10 @@ object ServiceLocator {
         movies = MovieApi(app)
         caster = DlnaCaster(app)
 
-        repo = PodcastRepository(ItunesApi(), FeedParser(), store, Pc20Fetcher())
+        repo = PodcastRepository(
+            ItunesApi(), FeedParser(), store, Pc20Fetcher(),
+            FeedStore(java.io.File(app.filesDir, "feeds"))
+        )
         player = PlayerController(
             context = app,
             onPersistPosition = { id, ms -> if (!id.startsWith("live:")) store.savePosition(id, ms) },

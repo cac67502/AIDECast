@@ -6,6 +6,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
+import java.io.IOException
+import java.io.Reader
 import java.io.StringReader
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -25,17 +27,23 @@ data class ParsedFeed(
  */
 class FeedParser {
     private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
         .build()
 
+    /**
+     * Reads the feed as it arrives and stops after [maxItems] episodes. Long-running shows
+     * have feeds of 10 MB or more, and most of that is old episodes that would be dropped.
+     */
     suspend fun parse(feedUrl: String, maxItems: Int = 150): ParsedFeed = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(feedUrl).header("User-Agent", "ClaudeCast/1.0").build()
-        val xml = client.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw Exception("HTTP ${r.code}")
-            r.body?.string().orEmpty()
+        client.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw FeedHttpException(r.code)
+            val body = r.body ?: throw NotAFeedException()
+            val feed = parseXml(body.charStream(), feedUrl, maxItems)
+            if (feed.podcast.title.isBlank() && feed.episodes.isEmpty()) throw NotAFeedException()
+            feed
         }
-        parseXml(xml, feedUrl, maxItems)
     }
 
     private class EpBuilder {
@@ -83,11 +91,14 @@ class FeedParser {
         return 0L
     }
 
-    internal fun parseXml(xml: String, feedUrl: String, maxItems: Int = 150): ParsedFeed {
+    internal fun parseXml(xml: String, feedUrl: String, maxItems: Int = 150): ParsedFeed =
+        parseXml(StringReader(xml), feedUrl, maxItems)
+
+    internal fun parseXml(xml: Reader, feedUrl: String, maxItems: Int = 150): ParsedFeed {
         val factory = XmlPullParserFactory.newInstance()
         factory.isNamespaceAware = false
         val parser = factory.newPullParser()
-        parser.setInput(StringReader(xml))
+        parser.setInput(xml)
 
         var channelTitle = ""
         var channelAuthor = ""
@@ -300,9 +311,9 @@ class FeedParser {
         (0 until attributeCount).firstOrNull { getAttributeName(it).equals(name, true) }
             ?.let { getAttributeValue(it) } ?: ""
 
-    /** Read text content of the current element, tolerant of empty/again-nested. */
+    /** Text of the current element, tolerant of odd nesting but not of a dropped connection. */
     private fun XmlPullParser.textSafe(): String =
-        runCatching { nextText().trim() }.getOrDefault("")
+        runCatching { nextText().trim() }.getOrElse { if (it is IOException) throw it else "" }
 
     private val dateFormats = listOf(
         "EEE, dd MMM yyyy HH:mm:ss Z",

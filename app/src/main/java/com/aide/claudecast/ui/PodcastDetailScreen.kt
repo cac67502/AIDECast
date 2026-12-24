@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
@@ -27,9 +26,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,12 +49,16 @@ import com.aide.claudecast.ServiceLocator
 import com.aide.claudecast.data.Episode
 import com.aide.claudecast.data.LiveItem
 import com.aide.claudecast.data.Podcast
+import com.aide.claudecast.data.feedErrorText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 data class DetailUiState(
     val loading: Boolean = true,
+    val refreshing: Boolean = false,
     val podcast: Podcast? = null,
     val episodes: List<Episode> = emptyList(),
     val liveItems: List<LiveItem> = emptyList(),
@@ -66,22 +71,36 @@ class PodcastDetailViewModel : ViewModel() {
     private val _state = MutableStateFlow(DetailUiState())
     val state: StateFlow<DetailUiState> = _state
 
+    private var loadJob: Job? = null
+
+    /** Shows the saved list at once (if there is one), then checks the feed for new episodes. */
     fun load(feedUrl: String) {
-        _state.value = DetailUiState(loading = true)
-        viewModelScope.launch {
-            runCatching {
-                // Always re-read the feed on open: live status changes by the minute.
-                val eps = repo.episodes(feedUrl, forceRefresh = true)
-                val pod = repo.podcast(feedUrl)
-                _state.value = DetailUiState(
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            if (_state.value.podcast?.feedUrl != feedUrl) {
+                val saved = repo.cachedFeed(feedUrl)
+                _state.value = if (saved == null) DetailUiState(loading = true) else DetailUiState(
                     loading = false,
-                    podcast = pod,
-                    episodes = eps,
-                    liveItems = repo.liveItems(feedUrl),
+                    podcast = repo.header(saved),
+                    episodes = saved.episodes,
                     subscribed = repo.isSubscribed(feedUrl)
                 )
-            }.onFailure {
-                _state.value = DetailUiState(loading = false, error = it.message ?: "Failed to load feed")
+            }
+            _state.value = _state.value.copy(refreshing = true, error = null)
+            try {
+                // Always re-read the feed on open: live status changes by the minute.
+                val feed = repo.refreshFeed(feedUrl)
+                _state.value = DetailUiState(
+                    loading = false,
+                    podcast = repo.header(feed),
+                    episodes = feed.episodes,
+                    liveItems = feed.liveItems,
+                    subscribed = repo.isSubscribed(feedUrl)
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(loading = false, refreshing = false, error = feedErrorText(e))
             }
         }
     }
@@ -95,12 +114,15 @@ class PodcastDetailViewModel : ViewModel() {
         }
     }
 
-    fun playFrom(index: Int) =
-        ServiceLocator.player.playQueue(_state.value.episodes, index)
+    // By episode rather than position: the list can gain new episodes while it is on screen.
+    fun play(ep: Episode) {
+        val episodes = _state.value.episodes
+        val index = episodes.indexOfFirst { it.id == ep.id }
+        if (index >= 0) ServiceLocator.player.playQueue(episodes, index)
+    }
 
     /** Watch an episode as video (only offered when the feed has a video version). */
-    fun watchVideo(index: Int) {
-        val ep = _state.value.episodes.getOrNull(index) ?: return
+    fun watchVideo(ep: Episode) {
         if (ep.videoUrl == null) return
         ServiceLocator.player.playQueue(listOf(ep), 0, video = true)
     }
@@ -143,9 +165,17 @@ fun PodcastDetailScreen(
             )
         )
 
+        // Always there, so the list doesn't jump when the check for new episodes ends.
+        Box(Modifier.fillMaxWidth().height(2.dp)) {
+            if (state.refreshing && !state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+
         when {
             state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            state.error != null -> EmptyState(title = "Couldn't load", subtitle = state.error!!)
+            state.podcast == null -> EmptyState(
+                title = "Couldn't open this show", subtitle = state.error.orEmpty(),
+                actionLabel = "Try again", onAction = { vm.load(feedUrl) }
+            )
             else -> LazyColumn(Modifier.fillMaxSize()) {
                 item {
                     val p = state.podcast
@@ -182,15 +212,29 @@ fun PodcastDetailScreen(
                         }
                     }
                 }
+                if (state.error != null) item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Showing the saved list. " + state.error!!,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = { vm.load(feedUrl) }) { Text("Try again") }
+                    }
+                }
                 val nowSec = System.currentTimeMillis() / 1000
                 items(state.liveItems.filter { it.isLive(nowSec) || it.isUpcoming(nowSec) }, key = { it.id }) { li ->
                     LiveBanner(li, nowSec, onPlay = { vm.playLive(li); onOpenPlayer() })
                 }
-                itemsIndexed(state.episodes, key = { _, it -> it.id }) { index, ep ->
+                items(state.episodes, key = { it.id }) { ep ->
                     EpisodeRow(
                         ep = ep,
-                        onPlay = { vm.playFrom(index); onOpenPlayer() },
-                        onWatch = { vm.watchVideo(index); onOpenPlayer() }
+                        onPlay = { vm.play(ep); onOpenPlayer() },
+                        onWatch = { vm.watchVideo(ep); onOpenPlayer() }
                     )
                 }
                 item { Spacer(Modifier.height(24.dp)) }

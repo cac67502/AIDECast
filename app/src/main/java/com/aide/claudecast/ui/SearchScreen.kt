@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -50,13 +50,21 @@ class SearchViewModel : ViewModel() {
     private val _state = MutableStateFlow(SearchUiState())
     val state: StateFlow<SearchUiState> = _state
 
+    private var lastTerm = ""
+
     fun search(term: String) {
         if (term.isBlank()) return
+        // Already searching for this, or showing it (searching as you type, then pressing Search).
+        if (term == lastTerm && _state.value.error == null) return
+        lastTerm = term
         _state.value = _state.value.copy(loading = true, error = null)
         viewModelScope.launch {
-            runCatching { repo.search(term) }
-                .onSuccess { _state.value = SearchUiState(results = it) }
-                .onFailure { _state.value = SearchUiState(error = it.message ?: "Search failed") }
+            val found = runCatching { repo.search(term) }
+            if (term != lastTerm) return@launch   // a newer search has taken over
+            _state.value = found.fold(
+                onSuccess = { SearchUiState(results = it) },
+                onFailure = { SearchUiState(error = it.message ?: "Search failed") }
+            )
         }
     }
 }
@@ -91,7 +99,7 @@ fun SearchScreen(
 
 /** Search results (or the loading, error and empty states), shared by the Podcasts screen. */
 @Composable
-fun SearchResults(state: SearchUiState, onOpenPodcast: (String) -> Unit) {
+fun SearchResults(state: SearchUiState, onOpenPodcast: (String) -> Unit, typing: TvTyping? = null) {
     Column(Modifier.fillMaxSize()) {
         when {
             state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
@@ -101,9 +109,10 @@ fun SearchResults(state: SearchUiState, onOpenPodcast: (String) -> Unit) {
                 subtitle = "Find any show by name. No account needed."
             )
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                items(state.results, key = { it.feedUrl }) { p ->
+                itemsIndexed(state.results, key = { _, it -> it.feedUrl }) { i, p ->
+                    val first = if (i == 0 && typing != null) Modifier.tvFirstResult(typing) else Modifier
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenPodcast(p.feedUrl) }
+                        modifier = first.fillMaxWidth().clickable { onOpenPodcast(p.feedUrl) }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

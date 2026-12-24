@@ -21,6 +21,8 @@ source is open and keyless:
 ### Podcasts
 - Search and subscribe to any show in the iTunes directory. The Podcasts tab has a search
   box at the top; results replace your subscriptions until you clear it.
+- Subscribed shows open at once from a saved episode list, even when the feed can't be
+  reached, then check for new episodes. Failed checks retry and say what went wrong.
 - Background playback (Media3/ExoPlayer) with lock-screen controls, resume positions
   and variable speed.
 - Podcasting 2.0 from the feed: chapters, transcripts (SRT/VTT/JSON/HTML), persons,
@@ -33,7 +35,9 @@ source is open and keyless:
   decode the video, the player says so instead of showing a black screen.
 
 ### Radio and music
-- Search free stations by name or genre, with favorites and now-playing song info.
+- Search free stations by name or genre, with favorites and now-playing song info. Lists
+  show US stations unless *Worldwide* is on; a search by name finds stations everywhere,
+  US ones first.
 - Heart a song to save it to a **Heard** list.
 - **Record this song:** one press saves the current song to `Music/ClaudeCast/<station>/`
   (personal listening, one song per press).
@@ -48,7 +52,9 @@ source is open and keyless:
 - Runs on Fire TV sticks and Android TV devices, with a TV launcher entry, a visible
   focus ring for remote-control navigation, and channels and video that open full screen
   (Back leaves the player). Search boxes open the on-screen keyboard only when OK is
-  pressed, so Up and Down can move past them, and the podcast grid adapts to the wide screen.
+  pressed, so Up and Down can move past them. After a search the remote lands on the first
+  result, and Back while typing leaves the box but stays on the page. The podcast grid
+  adapts to the wide screen.
 - Live channels that fall too far behind rejoin the live edge on their own, and the screen
   stays awake while video plays.
 - Optionally opens by itself when the device boots. Cast buttons and picture-in-picture

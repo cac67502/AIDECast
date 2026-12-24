@@ -21,7 +21,8 @@ internal data class MusicData(
     val recordings: List<RecordingMeta> = emptyList(),
     val captureEnabled: Boolean = true,
     val localState: String = "",    // two-letter code, e.g. "KS"
-    val tvFavorites: List<Channel> = emptyList()
+    val tvFavorites: List<Channel> = emptyList(),
+    val radioWorldwide: Boolean = false
 )
 
 /** File-backed store for radio favorites, saved songs, playlists and recording info. */
@@ -45,6 +46,8 @@ class MusicStore(context: Context) {
     val tvFavorites: StateFlow<List<Channel>> = _tvFavorites.asStateFlow()
     private val _localState = MutableStateFlow("")
     val localState: StateFlow<String> = _localState.asStateFlow()
+    private val _radioWorldwide = MutableStateFlow(false)
+    val radioWorldwide: StateFlow<Boolean> = _radioWorldwide.asStateFlow()
 
     suspend fun load() = withContext(Dispatchers.IO) {
         val d = runCatching {
@@ -61,6 +64,7 @@ class MusicStore(context: Context) {
         _recordings.value = d.recordings
         _captureEnabled.value = d.captureEnabled
         _localState.value = d.localState
+        _radioWorldwide.value = d.radioWorldwide
         _tvFavorites.value = d.tvFavorites
     }
 
@@ -119,4 +123,5 @@ class MusicStore(context: Context) {
     }
 
     fun setLocalState(code: String) = update { d -> d.copy(localState = code) }
+    fun setRadioWorldwide(on: Boolean) = update { d -> d.copy(radioWorldwide = on) }
 }

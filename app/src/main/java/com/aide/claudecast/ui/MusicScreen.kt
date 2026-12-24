@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
@@ -63,6 +66,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +88,7 @@ import com.aide.claudecast.data.Station
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -105,41 +110,57 @@ class MusicViewModel : ViewModel() {
     val error: StateFlow<String?> = _error.asStateFlow()
     private val _resultsLabel = MutableStateFlow("Popular stations")
     val resultsLabel: StateFlow<String> = _resultsLabel.asStateFlow()
+    private var lastSearch: () -> Unit = {}   // must stay above init, which sets it
+    private var searchNo = 0   // only the newest search may change the list
 
     init {
         searchStations(tag = "", name = "", label = "Popular stations")
         viewModelScope.launch { library.refresh() }
     }
 
+    /** Switches between US stations and the whole world, and shows the same list again. */
+    fun setWorldwide(on: Boolean) {
+        store.setRadioWorldwide(on)
+        lastSearch()
+    }
+
     fun searchStations(name: String = "", tag: String = "", label: String) {
+        lastSearch = { searchStations(name, tag, label) }
+        val mine = ++searchNo
         viewModelScope.launch {
             _loading.value = true
             _error.value = null
             _resultsLabel.value = label
             try {
-                _stations.value = radio.search(name = name, tag = tag)
+                val found = radio.search(name = name, tag = tag, worldwide = store.radioWorldwide.value)
+                if (mine != searchNo) return@launch
+                _stations.value = found
                 if (_stations.value.isEmpty()) _error.value = "No stations found."
             } catch (e: Exception) {
-                _error.value = "Couldn't reach the radio directory. Check your connection."
+                if (mine == searchNo) _error.value = "Couldn't reach the radio directory. Check your connection."
             } finally {
-                _loading.value = false
+                if (mine == searchNo) _loading.value = false
             }
         }
     }
 
     fun searchLocal(code: String) {
         val name = usStates[code] ?: return
+        lastSearch = {}   // a state's stations are the same either way
+        val mine = ++searchNo
         viewModelScope.launch {
             _loading.value = true
             _error.value = null
             _resultsLabel.value = "Local: $name"
             try {
-                _stations.value = radio.searchLocal(name, code)
+                val found = radio.searchLocal(name, code)
+                if (mine != searchNo) return@launch
+                _stations.value = found
                 if (_stations.value.isEmpty()) _error.value = "No stations listed for $name yet."
             } catch (e: Exception) {
-                _error.value = "Couldn't reach the radio directory. Check your connection."
+                if (mine == searchNo) _error.value = "Couldn't reach the radio directory. Check your connection."
             } finally {
-                _loading.value = false
+                if (mine == searchNo) _loading.value = false
             }
         }
     }
@@ -221,14 +242,27 @@ private fun RadioTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf("") }
     val localState by vm.store.localState.collectAsStateWithLifecycle()
+    val worldwide by vm.store.radioWorldwide.collectAsStateWithLifecycle()
     var pickingState by remember { mutableStateOf(false) }
 
     val play: (Station) -> Unit = { vm.player.playStation(it); onOpenPlayer() }
     val showLocal: (String) -> Unit = { code -> genre = LOCAL; vm.searchLocal(code) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+    val listState = rememberLazyListState()
+    val typing = rememberTvTyping()
+    TvJumpToResults(typing) {
+        vm.loading.first { !it }
+        val found = vm.error.value == null && vm.stations.value.isNotEmpty()
+        if (found) {
+            // Favorites come first and can fill the screen, so bring the results up.
+            repeat(2) { withFrameNanos { } }
+            listState.scrollToItem(2 + if (favorites.isEmpty()) 0 else favorites.size + 1)
+        }
+        found
+    }
+
+    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 16.dp)) {
         item {
-            val typing = rememberTvTyping()
             OutlinedTextField(
                 readOnly = typing.readOnly,
                 value = query,
@@ -259,6 +293,14 @@ private fun RadioTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
                         onClick = { if (localState.isBlank()) pickingState = true else showLocal(localState) },
                         leadingIcon = { Icon(Icons.Rounded.LocationOn, null, Modifier.size(18.dp)) },
                         label = { Text(if (localState.isBlank()) "Local" else "Local ($localState)") }
+                    )
+                }
+                item {
+                    FilterChip(
+                        selected = worldwide,
+                        onClick = { vm.setWorldwide(!worldwide) },
+                        leadingIcon = { Icon(Icons.Rounded.Public, null, Modifier.size(18.dp)) },
+                        label = { Text("Worldwide") }
                     )
                 }
                 items(genres) { g ->
@@ -294,9 +336,10 @@ private fun RadioTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
             error != null -> item {
                 Text(error!!, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            else -> items(stations, key = { it.uuid }) { st ->
+            else -> itemsIndexed(stations, key = { _, it -> it.uuid }) { i, st ->
                 StationRow(
                     st,
+                    modifier = if (i == 0) Modifier.tvFirstResult(typing) else Modifier,
                     isFavorite = favorites.any { it.uuid == st.uuid },
                     onClick = { play(st) },
                     onStar = { vm.store.toggleFavorite(st) }
@@ -339,9 +382,15 @@ private fun StatePickerDialog(current: String, onDismiss: () -> Unit, onPick: (S
 }
 
 @Composable
-private fun StationRow(st: Station, isFavorite: Boolean, onClick: () -> Unit, onStar: () -> Unit) {
+private fun StationRow(
+    st: Station,
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    onStar: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         StationArt(st.favicon, Modifier.size(48.dp))
@@ -451,10 +500,11 @@ private fun SongsTab(vm: MusicViewModel, onOpenPlayer: () -> Unit) {
         if (filter.isBlank()) songs
         else songs.filter { it.title.contains(filter, true) || it.artist.contains(filter, true) }
     }
+    val typing = rememberTvTyping()
+    TvJumpToResults(typing) { false }
     SongList(
         songs = shown, vm = vm, onOpenPlayer = onOpenPlayer,
         header = {
-            val typing = rememberTvTyping()
             OutlinedTextField(
                 readOnly = typing.readOnly,
                 value = filter, onValueChange = { filter = it },

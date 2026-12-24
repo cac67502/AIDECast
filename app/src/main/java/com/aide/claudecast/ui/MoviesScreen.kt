@@ -17,7 +17,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +63,7 @@ import com.aide.claudecast.data.Movie
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MoviesViewModel : ViewModel() {
@@ -130,6 +131,11 @@ fun MoviesTab(onOpenPlayer: () -> Unit, vm: MoviesViewModel = viewModel()) {
     var query by rememberSaveable { mutableStateOf("") }
     var genre by rememberSaveable { mutableStateOf("") }
     var selected by remember { mutableStateOf<Movie?>(null) }
+    val typing = rememberTvTyping()
+    TvJumpToResults(typing) {
+        vm.loading.first { !it }
+        vm.movies.value.isNotEmpty()
+    }
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 110.dp),
@@ -139,7 +145,6 @@ fun MoviesTab(onOpenPlayer: () -> Unit, vm: MoviesViewModel = viewModel()) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            val typing = rememberTvTyping()
             OutlinedTextField(
                 readOnly = typing.readOnly,
                 value = query,
@@ -172,8 +177,9 @@ fun MoviesTab(onOpenPlayer: () -> Unit, vm: MoviesViewModel = viewModel()) {
                 }
             }
         }
-        items(movies, key = { it.id }) { m ->
-            Column(Modifier.clickable { selected = m }) {
+        itemsIndexed(movies, key = { _, it -> it.id }) { i, m ->
+            val first = if (i == 0) Modifier.tvFirstResult(typing) else Modifier
+            Column(first.clickable { selected = m }) {
                 Poster(m, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
                 Spacer(Modifier.height(4.dp))
                 Text(m.title, maxLines = 2, overflow = TextOverflow.Ellipsis,

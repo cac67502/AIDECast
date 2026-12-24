@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -189,11 +190,12 @@ private fun LiveTvTab(onOpenPlayer: () -> Unit, vm: TvViewModel) {
         }
         if (query.isBlank()) base else base.filter { it.name.contains(query.trim(), true) }
     }
+    val typing = rememberTvTyping()
+    TvJumpToResults(typing) { shown.isNotEmpty() && query.isNotBlank() }
 
     Column(Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
             item {
-                val typing = rememberTvTyping()
                 OutlinedTextField(
                     readOnly = typing.readOnly,
                     value = query,
@@ -264,9 +266,10 @@ private fun LiveTvTab(onOpenPlayer: () -> Unit, vm: TvViewModel) {
                     )
                 }
                 shown.isEmpty() -> item { TvEmpty("No channels found.") }
-                else -> items(shown, key = { it.id }) { ch ->
+                else -> itemsIndexed(shown, key = { _, it -> it.id }) { i, ch ->
                     ChannelRow(
                         ch, favorites.any { it.id == ch.id },
+                        modifier = if (i == 0) Modifier.tvFirstResult(typing) else Modifier,
                         onClick = { play(ch) }, onStar = { vm.store.toggleTvFavorite(ch) }
                     )
                 }
@@ -301,9 +304,15 @@ private fun LiveTvTab(onOpenPlayer: () -> Unit, vm: TvViewModel) {
 }
 
 @Composable
-private fun ChannelRow(ch: Channel, isFavorite: Boolean, onClick: () -> Unit, onStar: () -> Unit) {
+private fun ChannelRow(
+    ch: Channel,
+    isFavorite: Boolean,
+    onClick: () -> Unit,
+    onStar: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ChannelLogo(ch.logo, Modifier.size(width = 64.dp, height = 40.dp))
