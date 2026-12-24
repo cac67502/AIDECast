@@ -21,16 +21,20 @@
     <application
         android:name=".ClaudeCastApp"
         android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
-        android:banner="@drawable/tv_banner"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:icon="@drawable/ic_claudecast"
+        android:banner="@drawable/banner_claudecast"
+        android:roundIcon="@drawable/ic_claudecast"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.ClaudeCast">
 
+        <!-- The icon is a drawable, not a mipmap, and TVs get a plain picture: the Fire TV home screen
+             has trouble with other icons. It also keeps the old one if the name stays the same. -->
         <activity
             android:name=".MainActivity"
+            android:icon="@drawable/ic_claudecast"
+            android:banner="@drawable/banner_claudecast"
             android:exported="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:supportsPictureInPicture="true"
