@@ -69,6 +69,9 @@ source is open and keyless:
 - Optionally opens by itself when the device boots. Cast buttons and picture-in-picture
   are hidden on TV.
 - Installed by sideloading over adb (`adb connect <ip>:5555`, then `adb install`).
+- If the Fire TV home screen keeps showing an old icon after an update: Settings ▸
+  Applications ▸ Manage Installed Applications ▸ Appstore ▸ *Clear data*, then restart the
+  stick. This also puts the home screen's app order and shortcuts back to Amazon's.
 - Limits: the app is still touch-first in places, and a device can only play what its
   hardware decodes (a 3rd-gen Fire TV Stick tops out at 1080p H.264). Fire OS keeps
   Amazon's launcher as Home, so AIDECast can't replace it.
@@ -117,5 +120,5 @@ sync, or run `gradle testDebugUnitTest assembleDebug`.
 
 ## Package
 
-`com.aide.claudecast`. The app was called ClaudeCast until December 2026. The package keeps the old name, so updates install over
-earlier versions and nothing you saved is lost.
+`com.aide.claudecast`. The app was called ClaudeCast until December 2026. The package keeps
+the old name, so updates install over earlier versions and nothing you saved is lost.
